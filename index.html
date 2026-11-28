@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nuanu Last Mile</title>
+<title>Last Mile - Nuanu Guest Mobility</title>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e5e7eb;--brand:#0f766e;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--info:#1d4ed8}
 *{box-sizing:border-box}
@@ -224,7 +224,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 <body>
 
 <header>
-  <h1>Nuanu Last Mile<small id="updated">Memuat...</small></h1>
+  <h1>Last Mile - Nuanu Guest Mobility<small id="updated">Memuat...</small></h1>
   <div class="user">
     <span id="userEmail"></span>
     <button class="btn light" onclick="refreshAll()">Refresh</button>
@@ -408,7 +408,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       </div>
 
       <form class="card pos-right" id="txForm" onsubmit="submitTaxi(event)">
-        <h2>Booking Baru</h2>
+        <h2>Booking Baru <span class="muted">(Direct Order)</span></h2>
+        <p class="muted" style="margin:-6px 0 10px">Khusus guest / personal yang bayar langsung. Booking lewat work order / service request tetap diinput admin.</p>
         <div class="cart" id="tx_cart"><div class="s">Pilih tujuan di sebelah kiri.</div></div>
         <label>Arah</label>
         <div class="seg sm" id="tx_dir" style="margin-top:4px"></div>
@@ -424,7 +425,6 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
           <label><span class="req">Tanggal</span><input type="date" id="tx_date" required></label>
           <label>Jam pick up<input type="time" id="tx_time"><span class="muted">Kosong = TBC</span></label>
           <label class="full"><span class="req">Req by - Guest name</span><input id="tx_guest" required placeholder="mis. SUKMA - MR EARL GAGE"></label>
-          <label>Company<input id="tx_company" list="dl_txcomp" placeholder="DIRECT ORDER"></label>
           <label>WA guest<input id="tx_wa" inputmode="tel" placeholder="+62..."></label>
           <label>Flight<input id="tx_flight" placeholder="Opsional"></label>
           <label>Driver<select id="tx_driver"><option value="">Belum di-assign</option></select></label>
@@ -440,7 +440,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 
     <div class="kpis" id="tx_kpis"></div>
     <div class="card">
-      <h2>Daftar Booking</h2>
+      <h2>Daftar Booking <span class="muted">(Direct Order)</span></h2>
       <div class="filters">
         <label>Dari<input type="date" id="tx_from" onchange="loadTaxiList()"></label>
         <label>Sampai<input type="date" id="tx_to" onchange="loadTaxiList()"></label>
@@ -544,14 +544,13 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 28 Nov 2026 (w) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 28 Nov 2026 (x) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
 <datalist id="dl_pickup"></datalist>
 <datalist id="dl_location"></datalist>
 <datalist id="dl_exp"></datalist>
-<datalist id="dl_txcomp"></datalist>
 
 <div class="overlay" id="login">
   <div class="modal" style="max-width:340px">
@@ -1393,8 +1392,9 @@ function printReport() {
 /* ===== TAXI BOOKING (Guest Mobility) ===== */
 // Tampilan POS: pilih tujuan dari TAXI PRICE LIST, harga otomatis (BYD / Alphard,
 // Round x2, staff Nuanu -20%), lalu simpan. Data masuk ke spreadsheet INTERNAL REQUEST.
+// Khusus DIRECT ORDER (bayar langsung). Booking work order / service request tidak lewat sini.
 const TX = { opts: null, car: 'BYD', dest: null, dir: 'from', trip: 'SINGEL', pax: 'CUSTOMER', pay: '', manual: false, rows: [] };
-const TX_MAIN_PAYS = ['CASH', 'CARD', 'QRIS', 'TRANSFER', 'PT WFV (SERVICE REQ)', 'PT. OSHOM BALI GROUP', 'PT Bedogoel Residence and Resort (Handara)', 'NRE (SERVICE REQ)'];
+const TX_PAYS = ['CASH', 'CARD', 'QRIS', 'TRANSFER'];
 const txPlace = n => /airport/i.test(n) ? 'AIRPORT' : String(n || '').toUpperCase();
 const txRentTrip = n => { const m = String(n || '').match(/(\d+)\s*hour/i); return m ? 'RENT ' + m[1] + ' HOURS' : ''; };
 
@@ -1417,7 +1417,6 @@ async function loadTaxi() {
       if (!o.ok) { if (o.error !== 'unauthorized') txMsg('Error: ' + o.error, 'err'); return; }
       TX.opts = o;
     } catch (e) { txMsg('Gagal memuat price list taxi', 'err'); return; }
-    $('#dl_txcomp').innerHTML = TX.opts.companies.map(c => '<option value="' + esc(c) + '">').join('');
     const cur = $('#tx_driver').value;
     $('#tx_driver').innerHTML = '<option value="">Belum di-assign</option>' + TX.opts.drivers.map(d => '<option>' + esc(d) + '</option>').join('');
     $('#tx_driver').value = cur;
@@ -1435,10 +1434,7 @@ function txSetDir(d) {
 }
 function txSetTrip(i) { TX.trip = TX.opts.trips[i]; TX.manual = false; txRender(); }
 function txSetPax(p) { TX.pax = p; TX.manual = false; txRender(); }
-function txPayList() {
-  const all = (TX.opts && TX.opts.payments) || TX_MAIN_PAYS;
-  return TX_MAIN_PAYS.concat(all.filter(p => TX_MAIN_PAYS.indexOf(p) < 0 && p !== 'PENDING'));
-}
+function txPayList() { return TX_PAYS; }
 function txSetPay(i) { TX.pay = txPayList()[i]; txRender(); }
 function txPick(i) {
   if (i < 0) {   // tujuan lain (ketik sendiri)
@@ -1504,7 +1500,7 @@ function txCart() {
 }
 function txReset() {
   TX.dest = null; TX.manual = false; TX.pay = '';
-  ['#tx_pickup', '#tx_dropoff', '#tx_time', '#tx_guest', '#tx_company', '#tx_wa', '#tx_flight', '#tx_price'].forEach(id => { $(id).value = ''; });
+  ['#tx_pickup', '#tx_dropoff', '#tx_time', '#tx_guest', '#tx_wa', '#tx_flight', '#tx_price'].forEach(id => { $(id).value = ''; });
   $('#tx_driver').value = ''; $('#tx_pt').checked = false;
   TX.trip = 'SINGEL'; TX.pax = 'CUSTOMER';
   txRender();
@@ -1520,7 +1516,7 @@ async function submitTaxi(ev) {
   try {
     const out = await post('taxiCreate', {
       date: $('#tx_date').value, time: $('#tx_time').value, guest: $('#tx_guest').value.trim(),
-      company: $('#tx_company').value.trim(), wa: $('#tx_wa').value.trim(), flight: $('#tx_flight').value.trim(),
+      wa: $('#tx_wa').value.trim(), flight: $('#tx_flight').value.trim(),
       pickup: $('#tx_pickup').value.trim(), dropoff: $('#tx_dropoff').value.trim(), trip: TX.trip, car: TX.car,
       paxType: TX.pax, payment: TX.pay, charges: price, driver: $('#tx_driver').value, partTime: $('#tx_pt').checked
     });
@@ -1566,7 +1562,7 @@ function txList() {
         + '<button type="button" class="btn" style="padding:6px 10px;font-size:12px" onclick="txUpd(' + i + ',{status:\'DONE\'})">Done</button>' : '';
     return '<div class="tx-row"><div><div class="t">' + esc(r.date) + ' ' + esc(r.time || 'TBC') + ' · ' + esc(r.guest) + '</div>'
       + '<div class="s">' + esc(r.pickup) + ' → ' + esc(r.dropoff) + ' · ' + esc(r.trip) + ' · ' + esc(r.car) + (r.flight ? ' · ' + esc(r.flight) : '') + '</div>'
-      + '<div class="s">' + esc(r.company || '-') + ' · ' + esc(r.payment || '-') + ' · <b>' + (r.charges ? rpn(r.charges) : '-') + '</b>' + (r.id ? ' · ' + esc(r.id) : '') + '</div></div>'
+      + '<div class="s">' + esc(r.payment || '-') + ' · <b>' + (r.charges ? rpn(r.charges) : '-') + '</b>' + (r.id ? ' · ' + esc(r.id) : '') + '</div></div>'
       + '<div class="acts"><span class="badge b-' + esc((r.status || 'pending').toLowerCase()) + '">' + esc(r.status || 'PENDING') + '</span>' + dsel + acts + '</div></div>';
   }).join('');
   $('#tx_list').innerHTML = html || '<p class="muted">Tidak ada booking di periode ini.</p>';
