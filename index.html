@@ -440,10 +440,11 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 
     <div class="kpis" id="tx_kpis"></div>
     <div class="card">
-      <h2>Daftar Booking <span class="muted">(Direct Order)</span></h2>
+      <h2>Daftar Booking <span class="muted">(semua booking)</span></h2>
       <div class="filters">
         <label>Dari<input type="date" id="tx_from" onchange="loadTaxiList()"></label>
         <label>Sampai<input type="date" id="tx_to" onchange="loadTaxiList()"></label>
+        <label>Jenis<select id="tx_ftype" onchange="txList()"><option value="">Semua</option><option value="direct">Direct Order</option><option value="wo">Work Order</option></select></label>
         <label>Status<select id="tx_fstatus" onchange="txList()"><option value="">Semua</option><option>PENDING</option><option>DONE</option><option>CANCELLED</option></select></label>
       </div>
       <div class="order-box"><div id="tx_list"><p class="muted">Memuat...</p></div></div>
@@ -544,7 +545,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 28 Nov 2026 (x) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 28 Nov 2026 (y) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
@@ -1392,7 +1393,8 @@ function printReport() {
 /* ===== TAXI BOOKING (Guest Mobility) ===== */
 // Tampilan POS: pilih tujuan dari TAXI PRICE LIST, harga otomatis (BYD / Alphard,
 // Round x2, staff Nuanu -20%), lalu simpan. Data masuk ke spreadsheet INTERNAL REQUEST.
-// Khusus DIRECT ORDER (bayar langsung). Booking work order / service request tidak lewat sini.
+// Input baru khusus DIRECT ORDER (bayar langsung). Daftar booking menampilkan semua booking;
+// assign driver / Done / Cancel hanya untuk direct order (work order dikelola admin).
 const TX = { opts: null, car: 'BYD', dest: null, dir: 'from', trip: 'SINGEL', pax: 'CUSTOMER', pay: '', manual: false, rows: [] };
 const TX_PAYS = ['CASH', 'CARD', 'QRIS', 'TRANSFER'];
 const txPlace = n => /airport/i.test(n) ? 'AIRPORT' : String(n || '').toUpperCase();
@@ -1545,14 +1547,15 @@ async function loadTaxiList(silent) {
   }
 }
 function txList() {
-  const R = TX.rows, fs = $('#tx_fstatus').value;
+  const fs = $('#tx_fstatus').value, ft = $('#tx_ftype').value;
+  const R = TX.rows.filter(r => !ft || (ft === 'direct' ? r.direct : !r.direct));
   const cnt = s => R.filter(r => r.status === s).length;
   const rev = R.filter(r => r.status === 'DONE').reduce((a, r) => a + r.charges, 0);
   $('#tx_kpis').innerHTML = [['Total Booking', R.length], ['Pending', cnt('PENDING')], ['Done', cnt('DONE')], ['Cancelled', cnt('CANCELLED')], ['Revenue (Done)', rpn(rev)]]
     .map(x => '<div class="kpi"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + '</div></div>').join('');
   const drivers = (TX.opts && TX.opts.drivers) || [];
   const html = R.filter(r => !fs || r.status === fs).map(r => {
-    const i = TX.rows.indexOf(r), pend = r.status === 'PENDING' || !r.status;
+    const i = TX.rows.indexOf(r), pend = (r.status === 'PENDING' || !r.status) && r.direct;
     const dsel = pend && r.id
       ? '<select onchange="txUpd(' + i + ',{driver:this.value})"><option value="">Driver?</option>'
         + drivers.concat(r.driver && drivers.indexOf(r.driver) < 0 ? [r.driver] : []).map(d => '<option' + (d === r.driver ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select>'
@@ -1560,7 +1563,8 @@ function txList() {
     const acts = pend && r.id
       ? '<button type="button" class="btn danger" style="padding:6px 10px;font-size:12px" onclick="txUpd(' + i + ',{status:\'CANCELLED\'},\'Batalkan booking ' + esc(r.id) + '?\')">Cancel</button>'
         + '<button type="button" class="btn" style="padding:6px 10px;font-size:12px" onclick="txUpd(' + i + ',{status:\'DONE\'})">Done</button>' : '';
-    return '<div class="tx-row"><div><div class="t">' + esc(r.date) + ' ' + esc(r.time || 'TBC') + ' · ' + esc(r.guest) + '</div>'
+    const tag = r.direct ? '<span class="team-tag t-lm">Direct</span> ' : '<span class="team-tag t-taxi">WO · ' + esc(r.company || '-') + '</span> ';
+    return '<div class="tx-row"><div><div class="t">' + tag + esc(r.date) + ' ' + esc(r.time || 'TBC') + ' · ' + esc(r.guest) + '</div>'
       + '<div class="s">' + esc(r.pickup) + ' → ' + esc(r.dropoff) + ' · ' + esc(r.trip) + ' · ' + esc(r.car) + (r.flight ? ' · ' + esc(r.flight) : '') + '</div>'
       + '<div class="s">' + esc(r.payment || '-') + ' · <b>' + (r.charges ? rpn(r.charges) : '-') + '</b>' + (r.id ? ' · ' + esc(r.id) : '') + '</div></div>'
       + '<div class="acts"><span class="badge b-' + esc((r.status || 'pending').toLowerCase()) + '">' + esc(r.status || 'PENDING') + '</span>' + dsel + acts + '</div></div>';
