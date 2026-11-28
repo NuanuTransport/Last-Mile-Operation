@@ -150,6 +150,36 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 #scanReader video{width:100%!important;height:auto!important}
 .ocr{font-size:12px;color:var(--info);font-weight:600}.ocr.err{color:var(--bad)}.ocr:empty{display:none}
 @media(max-width:640px){.cal .day{min-height:54px}.cal .chip{display:none}.cal .cnt2{display:block}}
+/* ===== TAXI BOOKING (tampilan POS) ===== */
+.pos{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+@media(max-width:860px){.pos{grid-template-columns:minmax(0,1fr)}}
+.pos .card{margin-bottom:0}
+.pos-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.pos-bar .seg{margin:0;flex:0 0 auto}
+.pos-bar input{flex:1;min-width:140px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:68vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px}
+.tile{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 10px;text-align:left;cursor:pointer;font:inherit;min-height:74px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.tile:hover{border-color:var(--brand)}
+.tile.on{border-color:var(--brand);background:#f0fdfa;box-shadow:inset 0 0 0 1px var(--brand)}
+.tile .n{font-weight:600;font-size:13px;line-height:1.25}
+.tile .p{font-weight:700;color:var(--brand);font-size:13px}
+.tile.custom{border-style:dashed;color:var(--muted)}
+.pos-right{position:sticky;top:56px}
+.cart{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#f9fafb}
+.cart .t{font-weight:700}
+.cart .s{font-size:12px;color:var(--muted);margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.chip-b{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;color:var(--text);cursor:pointer}
+.chip-b.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.seg.sm button{padding:7px 10px;font-size:13px}
+.pos-total{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px;font-size:20px;font-weight:700}
+.pos-total input{width:150px;text-align:right;font-weight:700;font-size:16px}
+.tx-row{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tx-row .t{font-weight:600}
+.tx-row .s{font-size:12px;color:var(--muted);margin-top:2px}
+.tx-row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tx-row select{width:auto;padding:6px 8px;font-size:12px}
+.b-pending{background:#fef3c7;color:var(--warn)}.b-done{background:#dcfce7;color:var(--ok)}.b-cancelled{background:#fee2e2;color:var(--bad)}
 /* ===== REPORT HARIAN (PDF) ===== */
 .sig-in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .sig-in input:disabled{background:#f3f4f6;color:var(--text);-webkit-text-fill-color:var(--text);opacity:1}
@@ -206,6 +236,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
   <button class="active" data-tab="dash" onclick="showTab('dash')">Dashboard</button>
   <button data-tab="new" onclick="showTab('new')">Delivery Baru</button>
   <button data-tab="active" onclick="showTab('active')">Order Aktif<span class="cnt" id="activeCnt">0</span></button>
+  <button data-tab="taxi" onclick="showTab('taxi')" style="display:none">Taxi Booking</button>
   <button data-tab="water" onclick="showTab('water')">Air Mineral</button>
 </nav>
 
@@ -286,7 +317,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
         <h2 style="margin-top:18px">Order</h2>
         <div class="form-grid">
           <label><span class="req">Driver Last Mile</span><select name="driver" id="f_driver" required><option value="">Pilih driver</option></select></label>
-          <label>Order ID<input name="orderId" placeholder="Nomor order"></label>
+          <label>Order ID / Booking ID<div class="scan-row"><input name="orderId" id="f_orderId" placeholder="Nomor order" oninput="this.dataset.auto=''"><button type="button" class="btn" onclick="$('#f_booking').click()">Foto Order</button></div><span class="muted">Foto layar order di HP driver, Booking ID terisi otomatis</span><span class="ocr" id="idMsg"></span></label>
           <label><span class="req">Customer Name</span><input name="customer" required></label>
           <div data-venue="vendor" data-list="vendor" data-label="Vendor" data-req="1"></div>
           <label>No Vendor<input name="noVendor" placeholder="No. booking vendor"></label>
@@ -301,7 +332,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
         </div>
         <h2 style="margin-top:18px">Foto</h2>
         <div class="form-grid">
-          <label>Booking Photo<input type="file" accept="image/*" data-photo="booking"><span class="muted">Order ID, Vendor, Customer dan Value terisi otomatis dari foto layar order</span><span class="ocr" id="ocrMsg"></span><img class="photo-prev" id="prev_booking"></label>
+          <label>Booking Photo<input type="file" accept="image/*" data-photo="booking" id="f_booking"><span class="muted">Order ID, Vendor, Customer dan Value terisi otomatis dari foto layar order</span><span class="ocr" id="ocrMsg"></span><img class="photo-prev" id="prev_booking"></label>
           <label>Handover<input type="file" accept="image/*" data-photo="handover"><img class="photo-prev" id="prev_handover"></label>
           <label>Sealing<input type="file" accept="image/*" data-photo="sealing"><img class="photo-prev" id="prev_sealing"></label>
         </div>
@@ -364,12 +395,67 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
     <div class="card report" id="rp_doc"><p class="muted">Pilih tanggal.</p></div>
   </div>
 
+  <!-- TAXI BOOKING (Guest Mobility) -->
+  <div class="tab" id="tab-taxi">
+    <div class="msg" id="taxiMsg"></div>
+    <div class="pos">
+      <div class="card pos-left">
+        <div class="pos-bar">
+          <div class="seg sm" id="tx_car"></div>
+          <input type="search" id="tx_q" placeholder="Cari tujuan..." oninput="txTiles()">
+        </div>
+        <div class="tiles" id="tx_tiles"><p class="muted">Memuat price list...</p></div>
+      </div>
+
+      <form class="card pos-right" id="txForm" onsubmit="submitTaxi(event)">
+        <h2>Booking Baru</h2>
+        <div class="cart" id="tx_cart"><div class="s">Pilih tujuan di sebelah kiri.</div></div>
+        <label>Arah</label>
+        <div class="seg sm" id="tx_dir" style="margin-top:4px"></div>
+        <div class="form-grid">
+          <label><span class="req">Pick up</span><input id="tx_pickup" required></label>
+          <label><span class="req">Drop off</span><input id="tx_dropoff" required></label>
+        </div>
+        <label style="margin-top:12px">Trip</label>
+        <div class="chips" id="tx_trip"></div>
+        <label>Passenger</label>
+        <div class="seg sm" id="tx_pax" style="margin-top:4px"></div>
+        <div class="form-grid">
+          <label><span class="req">Tanggal</span><input type="date" id="tx_date" required></label>
+          <label>Jam pick up<input type="time" id="tx_time"><span class="muted">Kosong = TBC</span></label>
+          <label class="full"><span class="req">Req by - Guest name</span><input id="tx_guest" required placeholder="mis. SUKMA - MR EARL GAGE"></label>
+          <label>Company<input id="tx_company" list="dl_txcomp" placeholder="DIRECT ORDER"></label>
+          <label>WA guest<input id="tx_wa" inputmode="tel" placeholder="+62..."></label>
+          <label>Flight<input id="tx_flight" placeholder="Opsional"></label>
+          <label>Driver<select id="tx_driver"><option value="">Belum di-assign</option></select></label>
+        </div>
+        <label style="margin-top:8px;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tx_pt" style="width:auto"> Driver part time / on call</label>
+        <label style="margin-top:12px"><span class="req">Payment</span></label>
+        <div class="chips" id="tx_pay"></div>
+        <div class="pos-total"><span>Total</span><input type="number" id="tx_price" min="0" step="1000" inputmode="numeric" oninput="TX.manual=true;txCart()"></div>
+        <p class="muted" id="tx_priceInfo" style="margin:0 0 4px"></p>
+        <button class="btn" id="tx_btn" style="width:100%;padding:14px;font-size:16px;margin-top:8px">Simpan Booking</button>
+      </form>
+    </div>
+
+    <div class="kpis" id="tx_kpis"></div>
+    <div class="card">
+      <h2>Daftar Booking</h2>
+      <div class="filters">
+        <label>Dari<input type="date" id="tx_from" onchange="loadTaxiList()"></label>
+        <label>Sampai<input type="date" id="tx_to" onchange="loadTaxiList()"></label>
+        <label>Status<select id="tx_fstatus" onchange="txList()"><option value="">Semua</option><option>PENDING</option><option>DONE</option><option>CANCELLED</option></select></label>
+      </div>
+      <div class="order-box"><div id="tx_list"><p class="muted">Memuat...</p></div></div>
+    </div>
+  </div>
+
   <!-- AIR MINERAL -->
   <div class="tab" id="tab-water">
     <div class="msg" id="waterMsg"></div>
     <div class="filters">
       <label>Dari<input type="date" id="w_from" onchange="loadWater()"></label>
-      <label>Sampai<input type="date" id="w_to" onchange="loadWater()"></label>
+      <label>Sampai<input type="date" id="w_to" onchange="this.dataset.manual='1';loadWater()"></label>
     </div>
     <div class="card">
       <h2>Stok Seharusnya Tersedia <span class="muted">(1 slot = 12 botol)</span></h2>
@@ -458,13 +544,14 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 16 Nov 2026 (s) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 28 Nov 2026 (w) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
 <datalist id="dl_pickup"></datalist>
 <datalist id="dl_location"></datalist>
 <datalist id="dl_exp"></datalist>
+<datalist id="dl_txcomp"></datalist>
 
 <div class="overlay" id="login">
   <div class="modal" style="max-width:340px">
@@ -612,6 +699,7 @@ function showTab(t) {
   $$('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t));
   if (t === 'active') loadActive();
   if (t === 'water') loadWater();
+  if (t === 'taxi') loadTaxi();
   if (t === 'report') loadReport();
   if (t === 'new') autoTimes();
   window.scrollTo(0, 0);
@@ -673,13 +761,15 @@ function init() {
 let USER = { email: '', name: '', team: '' };
 const canDel = () => USER.team !== 'Taxi';
 const isOwner = () => USER.team === 'Taxi' || USER.team === 'Admin';
+const canTaxi = () => USER.team === 'Taxi' || USER.team === 'Admin';   // Taxi Booking: Guest Mobility & Admin
 function applyRole() {
   $('#userEmail').textContent = (USER.name || USER.email) + (USER.team ? ' · ' + USER.team : '');
   ['dash', 'new', 'active'].forEach(t => { $('nav [data-tab="' + t + '"]').style.display = canDel() ? '' : 'none'; });
   $$('.owner-only').forEach(el => { el.style.display = isOwner() ? '' : 'none'; });
   $('#ws_who').textContent = 'Tercatat atas nama ' + (USER.name || USER.email) + ' (' + (USER.team === 'Last Mile' ? 'Last Mile' : 'Taxi') + ')';
   if (!$('#wd_recv').value && USER.team !== 'Last Mile') $('#wd_recv').value = USER.name || '';
-  if (!canDel()) showTab('water');
+  $('nav [data-tab="taxi"]').style.display = canTaxi() ? '' : 'none';
+  if (!canDel()) showTab('taxi');
 }
 async function boot() {
   BOOTED = true;
@@ -727,19 +817,24 @@ async function post(action, data) {
 }
 
 /* ===== DASHBOARD ===== */
-async function load() {
-  $('#updated').textContent = 'Memuat...';
+// silent = dipanggil oleh update otomatis: tanpa tulisan "Memuat...", dan tampilan
+// hanya digambar ulang kalau datanya memang berubah
+async function load(silent) {
+  if (!silent) $('#updated').textContent = 'Memuat...';
   try {
+    const key = $('#from').value + '|' + $('#to').value;
     const data = await api({ from: $('#from').value, to: $('#to').value });
-    if (!data.ok) { if (data.error !== 'unauthorized') $('#updated').textContent = 'Error: ' + data.error; return; }
+    if (!data.ok) { if (data.error !== 'unauthorized' && !silent) $('#updated').textContent = 'Error: ' + data.error; return; }
+    if (key !== $('#from').value + '|' + $('#to').value) return;   // tanggal sudah diganti saat menunggu
+    liveMark();
+    if (!changed('dash', data.rows) && silent) return;
     ROWS = data.rows;
-    $('#updated').textContent = 'Update ' + data.updated + ' WITA';
     fillOptions('#driver', 'Driver Last Mile');
     fillOptions('#status', 'Status');
-    render();
+    render(silent);
     loadDuty();
   } catch (err) {
-    $('#updated').textContent = 'Gagal memuat data';
+    if (!silent) $('#updated').textContent = 'Gagal memuat data';
   }
 }
 
@@ -785,7 +880,7 @@ function timeOf(s) {
 const sortKey = r => String(r['Date']) + timeOf(r['Pickup Time']);
 const typeBadge = r => r.Type === 'Expedition' ? '<span class="badge b-exp">Expedition</span> ' : '';
 
-function render() {
+function render(keepShown) {
   const ty = $('#type').value, drv = $('#driver').value, st = $('#status').value;
   const q = $('#q').value.trim().toLowerCase();
   const keys = ['Order ID', 'Customer Name', 'Dropoff', 'Vendor', 'Receiver', 'No Vendor'];
@@ -795,7 +890,7 @@ function render() {
     (!st || r['Status'] === st) &&
     (!q || keys.some(k => String(r[k] || '').toLowerCase().includes(q)))
   ).sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
-  shown = PAGE;
+  if (!keepShown) shown = PAGE;
   renderKpis(); renderDrivers(); renderHours(); renderVenues(); renderVendors(); renderOrders();
 }
 
@@ -1111,13 +1206,14 @@ function rpSigHtml() {
     '<div>' + x[0] + '<div class="line"></div><b>' + (esc($('#rp_s' + x[1]).value.trim()) || '&nbsp;') + '</b><br>'
     + (esc($('#rp_p' + x[1]).value.trim()) || '&nbsp;') + '</div>').join('');
 }
-async function loadReport() {
+async function loadReport(silent) {
   const d = $('#rp_date').value;
   if (!d || !getTok()) return;
-  $('#rp_doc').innerHTML = '<p class="muted">Memuat...</p>';
+  if (!silent) $('#rp_doc').innerHTML = '<p class="muted">Memuat...</p>';
   try {
     const both = await Promise.all([api({ from: d, to: d }), api({ action: 'water', from: d, to: d }).catch(() => null)]);
     const data = both[0], water = both[1];
+    if (!changed('report', [d, data.ok && data.rows, water && water.ok ? water.sales : null]) && silent) return;
     if (!data.ok) { if (data.error !== 'unauthorized') $('#rp_doc').innerHTML = '<p class="muted">Error: ' + esc(data.error) + '</p>'; return; }
     if ($('#rp_date').value !== d) return;
     RP.rows = data.rows || []; RP.date = d; RP.at = new Date();
@@ -1294,6 +1390,200 @@ function printReport() {
   setTimeout(() => { document.title = t; }, 1500);
 }
 
+/* ===== TAXI BOOKING (Guest Mobility) ===== */
+// Tampilan POS: pilih tujuan dari TAXI PRICE LIST, harga otomatis (BYD / Alphard,
+// Round x2, staff Nuanu -20%), lalu simpan. Data masuk ke spreadsheet INTERNAL REQUEST.
+const TX = { opts: null, car: 'BYD', dest: null, dir: 'from', trip: 'SINGEL', pax: 'CUSTOMER', pay: '', manual: false, rows: [] };
+const TX_MAIN_PAYS = ['CASH', 'CARD', 'QRIS', 'TRANSFER', 'PT WFV (SERVICE REQ)', 'PT. OSHOM BALI GROUP', 'PT Bedogoel Residence and Resort (Handara)', 'NRE (SERVICE REQ)'];
+const txPlace = n => /airport/i.test(n) ? 'AIRPORT' : String(n || '').toUpperCase();
+const txRentTrip = n => { const m = String(n || '').match(/(\d+)\s*hour/i); return m ? 'RENT ' + m[1] + ' HOURS' : ''; };
+
+function segHtml(id, list, cur, fn) {
+  $(id).innerHTML = list.map(x => '<button type="button" class="' + (x[0] === cur ? 'active' : '') + '" onclick="' + fn + '(\'' + x[0] + '\')">' + esc(x[1]) + '</button>').join('');
+}
+function chipsHtml(id, list, cur, fn) {
+  $(id).innerHTML = list.map((x, i) => '<button type="button" class="chip-b' + (x === cur ? ' on' : '') + '" onclick="' + fn + '(' + i + ')">' + esc(x) + '</button>').join('');
+}
+async function loadTaxi() {
+  if (!$('#tx_date').value) $('#tx_date').value = ymd(new Date());
+  if (!$('#tx_from').value) {
+    const t = new Date();
+    $('#tx_from').value = ymd(t);
+    $('#tx_to').value = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 7));
+  }
+  if (!TX.opts) {
+    try {
+      const o = await api({ action: 'taxiOptions' });
+      if (!o.ok) { if (o.error !== 'unauthorized') txMsg('Error: ' + o.error, 'err'); return; }
+      TX.opts = o;
+    } catch (e) { txMsg('Gagal memuat price list taxi', 'err'); return; }
+    $('#dl_txcomp').innerHTML = TX.opts.companies.map(c => '<option value="' + esc(c) + '">').join('');
+    const cur = $('#tx_driver').value;
+    $('#tx_driver').innerHTML = '<option value="">Belum di-assign</option>' + TX.opts.drivers.map(d => '<option>' + esc(d) + '</option>').join('');
+    $('#tx_driver').value = cur;
+    txRender();
+  }
+  loadTaxiList();
+}
+function txMsg(text, cls) { $('#taxiMsg').textContent = text; $('#taxiMsg').className = 'msg ' + cls; }
+function txSetCar(c) { TX.car = c; TX.manual = false; txRender(); }
+function txSetDir(d) {
+  TX.dir = d;
+  const a = $('#tx_pickup').value, b = $('#tx_dropoff').value;
+  $('#tx_pickup').value = b; $('#tx_dropoff').value = a;
+  txRender();
+}
+function txSetTrip(i) { TX.trip = TX.opts.trips[i]; TX.manual = false; txRender(); }
+function txSetPax(p) { TX.pax = p; TX.manual = false; txRender(); }
+function txPayList() {
+  const all = (TX.opts && TX.opts.payments) || TX_MAIN_PAYS;
+  return TX_MAIN_PAYS.concat(all.filter(p => TX_MAIN_PAYS.indexOf(p) < 0 && p !== 'PENDING'));
+}
+function txSetPay(i) { TX.pay = txPayList()[i]; txRender(); }
+function txPick(i) {
+  if (i < 0) {   // tujuan lain (ketik sendiri)
+    TX.dest = { name: '', byd: 0, alphard: 0, custom: true };
+  } else {
+    TX.dest = TX.opts.destinations[i];
+  }
+  TX.manual = false;
+  const place = TX.dest.custom ? '' : txPlace(TX.dest.name), rent = txRentTrip(TX.dest.name);
+  if (rent) { TX.trip = rent; $('#tx_pickup').value = 'NUANU'; $('#tx_dropoff').value = rent; }
+  else {
+    if (/^RENT/.test(TX.trip)) TX.trip = 'SINGEL';
+    if (TX.dir === 'from') { $('#tx_pickup').value = 'NUANU'; $('#tx_dropoff').value = place; }
+    else { $('#tx_pickup').value = place; $('#tx_dropoff').value = 'NUANU'; }
+  }
+  txRender();
+  if (TX.dest.custom) (TX.dir === 'from' ? $('#tx_dropoff') : $('#tx_pickup')).focus();
+  if (window.innerWidth < 860) $('#txForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function txBase() {
+  if (!TX.dest || TX.dest.custom) return 0;
+  return TX.car === 'ALPHARD' ? TX.dest.alphard : TX.dest.byd;
+}
+function txCalc() {
+  let p = txBase();
+  if (TX.trip === 'ROUND') p *= 2;
+  if (TX.pax === 'EMPLOYEE') p = Math.round(p * (1 - (TX.opts ? TX.opts.staffDisc : 0.2)));
+  return p;
+}
+function txTiles() {
+  if (!TX.opts) return;
+  const q = $('#tx_q').value.trim().toLowerCase();
+  const html = TX.opts.destinations.map((d, i) => {
+    if (q && d.name.toLowerCase().indexOf(q) < 0) return '';
+    const p = TX.car === 'ALPHARD' ? d.alphard : d.byd;
+    return '<button type="button" class="tile' + (TX.dest === d ? ' on' : '') + '" onclick="txPick(' + i + ')"><span class="n">' + esc(d.name) + '</span><span class="p">' + (p ? rpn(p) : '-') + '</span></button>';
+  }).join('');
+  $('#tx_tiles').innerHTML = html + '<button type="button" class="tile custom' + (TX.dest && TX.dest.custom ? ' on' : '') + '" onclick="txPick(-1)"><span class="n">Tujuan lain</span><span class="p" style="color:var(--muted)">harga manual</span></button>';
+}
+function txRender() {
+  segHtml('#tx_car', [['BYD', 'BYD'], ['ALPHARD', 'Alphard']], TX.car, 'txSetCar');
+  segHtml('#tx_dir', [['from', 'Dari Nuanu'], ['to', 'Ke Nuanu']], TX.dir, 'txSetDir');
+  segHtml('#tx_pax', [['CUSTOMER', 'Customer'], ['EMPLOYEE', 'Staff Nuanu (-20%)']], TX.pax, 'txSetPax');
+  chipsHtml('#tx_trip', TX.opts ? TX.opts.trips : [], TX.trip, 'txSetTrip');
+  chipsHtml('#tx_pay', txPayList(), TX.pay, 'txSetPay');
+  txTiles();
+  if (!TX.manual) $('#tx_price').value = txCalc() || '';
+  txCart();
+}
+function txCart() {
+  const d = TX.dest;
+  if (!d) { $('#tx_cart').innerHTML = '<div class="s">Pilih tujuan di sebelah kiri.</div>'; $('#tx_priceInfo').textContent = ''; return; }
+  const base = txBase();
+  $('#tx_cart').innerHTML = '<div class="t">' + esc(d.custom ? 'Tujuan lain' : d.name) + '</div>'
+    + '<div class="s">' + esc(TX.car === 'ALPHARD' ? 'Alphard' : 'BYD') + ' · ' + esc(TX.trip) + ' · ' + (TX.pax === 'EMPLOYEE' ? 'Staff Nuanu' : 'Customer') + '</div>';
+  const info = [];
+  if (base) info.push('Harga list ' + rpn(base));
+  if (TX.trip === 'ROUND' && base) info.push('Round x2');
+  if (TX.pax === 'EMPLOYEE' && base) info.push('diskon staff 20%');
+  if (TX.manual) info.push('harga diubah manual');
+  if (d.custom) info.push('isi harga manual');
+  $('#tx_priceInfo').textContent = info.join(' · ');
+}
+function txReset() {
+  TX.dest = null; TX.manual = false; TX.pay = '';
+  ['#tx_pickup', '#tx_dropoff', '#tx_time', '#tx_guest', '#tx_company', '#tx_wa', '#tx_flight', '#tx_price'].forEach(id => { $(id).value = ''; });
+  $('#tx_driver').value = ''; $('#tx_pt').checked = false;
+  TX.trip = 'SINGEL'; TX.pax = 'CUSTOMER';
+  txRender();
+}
+async function submitTaxi(ev) {
+  ev.preventDefault();
+  if (!TX.dest) { txMsg('Pilih tujuan dulu di daftar sebelah kiri.', 'err'); window.scrollTo(0, 0); return; }
+  if (!TX.pay) { txMsg('Pilih payment dulu.', 'err'); window.scrollTo(0, 0); return; }
+  const price = Number($('#tx_price').value) || 0;
+  if (!price && !confirm('Harga masih kosong. Tetap simpan booking tanpa harga?')) return;
+  const btn = $('#tx_btn');
+  btn.disabled = true; btn.textContent = 'Menyimpan...';
+  try {
+    const out = await post('taxiCreate', {
+      date: $('#tx_date').value, time: $('#tx_time').value, guest: $('#tx_guest').value.trim(),
+      company: $('#tx_company').value.trim(), wa: $('#tx_wa').value.trim(), flight: $('#tx_flight').value.trim(),
+      pickup: $('#tx_pickup').value.trim(), dropoff: $('#tx_dropoff').value.trim(), trip: TX.trip, car: TX.car,
+      paxType: TX.pax, payment: TX.pay, charges: price, driver: $('#tx_driver').value, partTime: $('#tx_pt').checked
+    });
+    txMsg('Booking tersimpan: ' + out.id + ' · ' + $('#tx_guest').value.trim().toUpperCase() + ' · ' + $('#tx_date').value + ' · ' + rpn(price) + '.', 'ok');
+    txReset();
+    loadTaxiList();
+  } catch (err) {
+    txMsg('Gagal menyimpan: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Simpan Booking';
+    window.scrollTo(0, 0);
+  }
+}
+async function loadTaxiList(silent) {
+  try {
+    const key = $('#tx_from').value + '|' + $('#tx_to').value;
+    const d = await api({ action: 'taxiList', from: $('#tx_from').value, to: $('#tx_to').value });
+    if (!d.ok) { if (d.error !== 'unauthorized' && !silent) txMsg('Error: ' + d.error, 'err'); return; }
+    if (key !== $('#tx_from').value + '|' + $('#tx_to').value) return;
+    liveMark();
+    if (!changed('taxi', d.rows) && silent) return;
+    TX.rows = d.rows;
+    txList();
+  } catch (e) {
+    if (!silent) $('#tx_list').innerHTML = '<p class="muted">Gagal memuat booking.</p>';
+  }
+}
+function txList() {
+  const R = TX.rows, fs = $('#tx_fstatus').value;
+  const cnt = s => R.filter(r => r.status === s).length;
+  const rev = R.filter(r => r.status === 'DONE').reduce((a, r) => a + r.charges, 0);
+  $('#tx_kpis').innerHTML = [['Total Booking', R.length], ['Pending', cnt('PENDING')], ['Done', cnt('DONE')], ['Cancelled', cnt('CANCELLED')], ['Revenue (Done)', rpn(rev)]]
+    .map(x => '<div class="kpi"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + '</div></div>').join('');
+  const drivers = (TX.opts && TX.opts.drivers) || [];
+  const html = R.filter(r => !fs || r.status === fs).map(r => {
+    const i = TX.rows.indexOf(r), pend = r.status === 'PENDING' || !r.status;
+    const dsel = pend && r.id
+      ? '<select onchange="txUpd(' + i + ',{driver:this.value})"><option value="">Driver?</option>'
+        + drivers.concat(r.driver && drivers.indexOf(r.driver) < 0 ? [r.driver] : []).map(d => '<option' + (d === r.driver ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select>'
+      : '<span class="muted">' + esc(r.driver || '-') + '</span>';
+    const acts = pend && r.id
+      ? '<button type="button" class="btn danger" style="padding:6px 10px;font-size:12px" onclick="txUpd(' + i + ',{status:\'CANCELLED\'},\'Batalkan booking ' + esc(r.id) + '?\')">Cancel</button>'
+        + '<button type="button" class="btn" style="padding:6px 10px;font-size:12px" onclick="txUpd(' + i + ',{status:\'DONE\'})">Done</button>' : '';
+    return '<div class="tx-row"><div><div class="t">' + esc(r.date) + ' ' + esc(r.time || 'TBC') + ' · ' + esc(r.guest) + '</div>'
+      + '<div class="s">' + esc(r.pickup) + ' → ' + esc(r.dropoff) + ' · ' + esc(r.trip) + ' · ' + esc(r.car) + (r.flight ? ' · ' + esc(r.flight) : '') + '</div>'
+      + '<div class="s">' + esc(r.company || '-') + ' · ' + esc(r.payment || '-') + ' · <b>' + (r.charges ? rpn(r.charges) : '-') + '</b>' + (r.id ? ' · ' + esc(r.id) : '') + '</div></div>'
+      + '<div class="acts"><span class="badge b-' + esc((r.status || 'pending').toLowerCase()) + '">' + esc(r.status || 'PENDING') + '</span>' + dsel + acts + '</div></div>';
+  }).join('');
+  $('#tx_list').innerHTML = html || '<p class="muted">Tidak ada booking di periode ini.</p>';
+}
+async function txUpd(i, data, ask) {
+  const r = TX.rows[i];
+  if (!r || (ask && !confirm(ask))) { txList(); return; }
+  try {
+    await post('taxiUpdate', Object.assign({ id: r.id }, data));
+    txMsg('Booking ' + r.id + ' diperbarui.', 'ok');
+    loadTaxiList();
+  } catch (err) {
+    txMsg('Gagal: ' + err.message, 'err');
+    txList();
+  }
+}
+
 /* ===== AIR MINERAL ===== */
 const PAYS = ['Cash', 'Card', 'QRIS', 'Transfer'];
 const DEFAULT_PRICE = 15000;   // harga jual per botol
@@ -1310,6 +1600,7 @@ function slotFmt(n) {
 const payKey = p => PAYS.find(x => x.toUpperCase() === String(p || '').trim().toUpperCase()) || 'Lainnya';
 
 function refreshAll() {
+  if ($('#tab-taxi').classList.contains('active')) { TX.opts = null; loadTaxi(); }
   if (canDel()) { load(); loadActive(); loadCal(); }
   if ($('#tab-water').classList.contains('active')) loadWater();
   if ($('#tab-report').classList.contains('active')) loadReport();
@@ -1328,7 +1619,46 @@ function initWater() {
   $('#ws_pay').innerHTML = PAYS.map(p => '<button type="button" data-pay="' + p + '" onclick="setPay(\'' + p + '\')">' + p + '</button>').join('');
   setPay('Cash');
   wsTotal(); wrTotal();
+  // Tanggal ikut berganti otomatis lewat tengah malam, walaupun aplikasi dibiarkan terbuka.
+  // Kalau staff sengaja memilih tanggal lain, pilihan itu dipertahankan sampai disimpan.
+  WATER_DATES.forEach(id => $(id).addEventListener('change', e => {
+    e.target.dataset.manual = e.target.value === ymd(new Date()) ? '' : '1';
+  }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncWaterDates(); });
+  window.addEventListener('focus', syncWaterDates);
+  setInterval(syncWaterDates, 60000);
+  syncWaterDates();
 }
+const WATER_DATES = ['#ws_date', '#wr_date', '#wm_date', '#wd_date'];
+let DASH_DAY = ymd(new Date());
+function syncWaterDates() {
+  const t = ymd(new Date());
+  WATER_DATES.forEach(id => {
+    const el = $(id);
+    el.max = t;
+    if (el.dataset.manual !== '1') el.value = t;
+  });
+  // Dashboard yang sedang di "Hari ini" ikut pindah ke hari baru
+  if (DASH_DAY !== t) {
+    if ($('#from').value === DASH_DAY && $('#to').value === DASH_DAY) setRange('today');
+    if ($('#rp_date').value === DASH_DAY) $('#rp_date').value = t;
+    DASH_DAY = t;
+  }
+  const to = $('#w_to');
+  if (to.dataset.manual !== '1' && to.value && to.value < t) {
+    to.value = t;
+    if ($('#tab-water').classList.contains('active') && getTok()) loadWater();
+  }
+}
+// Sebelum simpan: pastikan tanggal = hari ini, kecuali staff memang sengaja memilih tanggal lain
+function waterDateOk(id) {
+  syncWaterDates();
+  const v = $(id).value, t = ymd(new Date());
+  if (v === t) return true;
+  if (v > t) { waterMsg('Tanggal tidak boleh lebih dari hari ini.', 'err'); return false; }
+  return confirm('Tanggal transaksi ' + v + ', bukan hari ini (' + t + ').\nTetap simpan dengan tanggal ' + v + '?');
+}
+function waterDateReset(id) { $(id).dataset.manual = ''; syncWaterDates(); }
 function setPay(p) {
   $('#ws_payment').value = p;
   $$('#ws_pay button').forEach(b => b.classList.toggle('active', b.dataset.pay === p));
@@ -1344,10 +1674,14 @@ function wmConv() { $('#wm_conv').textContent = wmBottles() ? '= ' + slotFmt(wmB
 const btl = n => Math.round(Number(n) || 0).toLocaleString('id-ID') + ' botol';
 function waterMsg(text, cls) { $('#waterMsg').textContent = text; $('#waterMsg').className = 'msg ' + cls; }
 
-async function loadWater() {
+async function loadWater(silent) {
   try {
+    const key = $('#w_from').value + '|' + $('#w_to').value;
     const d = await api({ action: 'water', from: $('#w_from').value, to: $('#w_to').value });
-    if (!d.ok) { if (d.error !== 'unauthorized') waterMsg('Error: ' + d.error, 'err'); return; }
+    if (!d.ok) { if (d.error !== 'unauthorized' && !silent) waterMsg('Error: ' + d.error, 'err'); return; }
+    if (key !== $('#w_from').value + '|' + $('#w_to').value) return;
+    liveMark();
+    if (!changed('water', d) && silent) return;
     WATER = d;
     // Server lama tidak mengirim "canEdit" -> tandai supaya ketahuan deployment belum terbaru
     WATER.oldServer = !d.version;
@@ -1355,7 +1689,7 @@ async function loadWater() {
     if (WATER.oldServer) waterMsg('Peringatan: aplikasi masih terhubung ke WebAPI versi lama. Cek Deploy > Manage deployments: URL Web app harus sama dengan API_URL di index.html, lalu Edit > New version > Deploy.', 'err');
     renderWater();
   } catch (e) {
-    waterMsg('Gagal memuat data air mineral', 'err');
+    if (!silent) waterMsg('Gagal memuat data air mineral', 'err');
   }
 }
 
@@ -1490,6 +1824,7 @@ async function submitWEdit(ev) {
 
 async function submitWaterSale(ev) {
   ev.preventDefault();
+  if (!waterDateOk('#ws_date')) return;
   const btn = $('#ws_btn');
   btn.disabled = true; btn.textContent = 'Menyimpan...';
   try {
@@ -1497,7 +1832,8 @@ async function submitWaterSale(ev) {
       date: $('#ws_date').value, qty: $('#ws_qty').value, price: $('#ws_price').value,
       payment: $('#ws_payment').value, notes: $('#ws_notes').value.trim()
     });
-    waterMsg('Penjualan tersimpan (' + out.id + ').', 'ok');
+    waterMsg('Penjualan tersimpan (' + out.id + ', tanggal ' + $('#ws_date').value + ').', 'ok');
+    waterDateReset('#ws_date');
     $('#ws_qty').value = ''; $('#ws_notes').value = ''; wsTotal();
     loadWater();
   } catch (err) {
@@ -1510,6 +1846,7 @@ async function submitWaterSale(ev) {
 
 async function submitWaterRestock(ev) {
   ev.preventDefault();
+  if (!waterDateOk('#wr_date')) return;
   const btn = $('#wr_btn');
   btn.disabled = true; btn.textContent = 'Menyimpan...';
   try {
@@ -1518,6 +1855,7 @@ async function submitWaterRestock(ev) {
       price: $('#wr_price').value, notes: $('#wr_notes').value.trim()
     });
     waterMsg('Restock tersimpan (' + out.id + ').', 'ok');
+    waterDateReset('#wr_date');
     $('#wr_qty').value = ''; $('#wr_notes').value = ''; wrTotal();
     loadWater();
   } catch (err) {
@@ -1530,11 +1868,13 @@ async function submitWaterRestock(ev) {
 
 async function submitWaterMove(ev) {
   ev.preventDefault();
+  if (!waterDateOk('#wm_date')) return;
   const btn = $('#wm_btn');
   btn.disabled = true; btn.textContent = 'Menyimpan...';
   try {
     const out = await post('waterMove', { date: $('#wm_date').value, qty: wmBottles(), notes: $('#wm_notes').value.trim() });
     waterMsg('Isi showcase tersimpan (' + out.id + ').', 'ok');
+    waterDateReset('#wm_date');
     $('#wm_qty').value = ''; $('#wm_notes').value = ''; wmConv();
     loadWater();
   } catch (err) {
@@ -1552,6 +1892,7 @@ function wdFill() {
 
 async function submitWaterDeposit(ev) {
   ev.preventDefault();
+  if (!waterDateOk('#wd_date')) return;
   const btn = $('#wd_btn');
   btn.disabled = true; btn.textContent = 'Menyimpan...';
   try {
@@ -1560,6 +1901,7 @@ async function submitWaterDeposit(ev) {
       receivedBy: $('#wd_recv').value.trim(), notes: $('#wd_notes').value.trim()
     });
     waterMsg('Setoran tersimpan (' + out.id + ').', 'ok');
+    waterDateReset('#wd_date');
     $('#wd_amount').value = ''; $('#wd_notes').value = '';
     loadWater();
   } catch (err) {
@@ -1606,6 +1948,7 @@ function pickField(kind, name, label, req, val) {
 function venueField(name, label, req, val) { return pickField('venue', name, label, req, val); }
 function venuePick(sel) {
   const t = sel.parentNode.querySelector('.venue-txt'), other = sel.value === '__other';
+  t.dataset.auto = '';
   t.style.display = other ? '' : 'none';
   t.required = other && sel.required;
   t.value = other ? '' : sel.value;
@@ -1667,7 +2010,8 @@ function resetForm() {
   if (keepDriver) $('#f_driver').value = keepDriver;
   $$('#newForm .photo-prev').forEach(i => { i.style.display = 'none'; i.removeAttribute('src'); });
   $$('#newForm .venue-txt').forEach(t => { t.style.display = 'none'; t.required = false; t.value = ''; });
-  ['#ocrMsg', '#expMsg'].forEach(id => { $(id).textContent = ''; $(id).className = 'ocr'; });
+  ['#ocrMsg', '#expMsg', '#idMsg'].forEach(id => { $(id).textContent = ''; $(id).className = 'ocr'; });
+  $$('#fs-delivery [data-auto="1"]').forEach(el => { el.dataset.auto = ''; });
   toggleCod();
 }
 
@@ -1677,7 +2021,8 @@ function resetForm() {
 function autoTimes() {
   const now = new Date();
   $$('#newForm [data-auto]').forEach(i => {
-    i.value = i.dataset.auto === 'date' ? ymd(now) : hm(now);
+    if (i.dataset.auto === 'date') i.value = ymd(now);
+    else if (i.dataset.auto === 'time') i.value = hm(now);
   });
 }
 setInterval(function () { if ($('#tab-new').classList.contains('active')) autoTimes(); }, 20000);
@@ -1827,14 +2172,40 @@ function ocrName(s) {
   const n = w.join(' ').replace(/[.'-]+$/, '');
   return n.length >= 2 && n.length <= 40 && !/^(nuanu|jl|jalan|rp|gopay|detail)$/i.test(n) ? n : '';
 }
+// Format Booking ID yang dipakai di sheet Delivery:
+//   GoFood F-3425387428 · GoSend GK-91-351336893 · GoMart MT-1287482165
+//   Grab Food GF-076 · Grab Mart GM-145 · Grab A-6XXXXXXXXX · ShopeeFood #7TES
+//   Tanpa ID (Grab Express / eksternal): plat nomor driver, mis. DK 6589 FD
+// OCR sering salah baca angka (O jadi 0, I/l jadi 1, S jadi 5, B jadi 8), jadi diperbaiki dulu.
+const fixDigits = s => String(s).toUpperCase().replace(/[OQD]/g, '0').replace(/[IL|]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+const OCR_D = '[0-9OQDILSBZ|]';
+const ID_RULES = [
+  { re: new RegExp('\\b[G6C]K\\s*[-._]?\\s*(' + OCR_D + '{2})\\s*[-._]\\s*(' + OCR_D + '{4,12})', 'i'), id: m => 'GK-' + fixDigits(m[1]) + '-' + fixDigits(m[2]), vendor: 'GoSend' },
+  { re: new RegExp('\\bMT\\s*[-._]\\s*(' + OCR_D + '{6,12})', 'i'), id: m => 'MT-' + fixDigits(m[1]), vendor: 'GoMart' },
+  { re: new RegExp('\\bGF\\s*[-._]\\s*(' + OCR_D + '{2,5})\\b', 'i'), id: m => 'GF-' + fixDigits(m[1]), vendor: 'Grab Food' },
+  { re: new RegExp('\\bGM\\s*[-._]\\s*(' + OCR_D + '{2,5})\\b', 'i'), id: m => 'GM-' + fixDigits(m[1]), vendor: 'Grab Mart' },
+  { re: new RegExp('(?:^|[^A-Z0-9])F\\s*[-._]\\s*(' + OCR_D + '{8,12})', 'i'), id: m => 'F-' + fixDigits(m[1]), vendor: 'GoFood' },
+  { re: /\bA-[A-Z0-9]{8,14}\b/, id: m => m[0].toUpperCase(), vendor: '' },
+  { re: new RegExp('(?:^|[^A-Z0-9])F\\s*[-._]\\s*(' + OCR_D + '{4})\\b', 'i'), id: m => 'F-' + fixDigits(m[1]), vendor: 'GoFood' }
+];
 function parseBooking(text) {
-  const lines = String(text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  text = String(text || '').replace(/[\u2010-\u2015]/g, '-');
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const out = {};
   const v = OCR_VENDORS.find(x => x[0].test(text));
   if (v) out.vendor = v[1];
-  const id = text.match(/\bF-\s?\d{6,}/i) || text.match(/\bGK-\s?\d{2}-\s?\d{6,}/i) || text.match(/\bGF-\s?\d{2,}/i) || text.match(/\bA-[A-Z0-9]{8,}\b/);
-  if (id) out.orderId = id[0].replace(/\s/g, '').toUpperCase();
-  if (!out.vendor && out.orderId) out.vendor = /^F-/.test(out.orderId) ? 'GoFood' : /^GK-/.test(out.orderId) ? 'GoSend' : /^GF-/.test(out.orderId) ? 'Grab Food' : '';
+  for (const r of ID_RULES) {
+    const m = text.match(r.re);
+    if (m) { out.orderId = r.id(m); if (!out.vendor && r.vendor) out.vendor = r.vendor; break; }
+  }
+  if (!out.orderId && out.vendor === 'ShopeeFood') {
+    const m = text.match(/#\s?([A-Z0-9]{4,6})\b/i);
+    if (m) out.orderId = '#' + m[1].toUpperCase();
+  }
+  if (!out.orderId) {   // tidak ada ID: pakai plat nomor driver (Bali DK)
+    const m = text.match(/\bDK\s?(\d{1,4})\s?([A-Z]{1,3})\b/i);
+    if (m) { out.orderId = 'DK ' + m[1] + ' ' + m[2].toUpperCase(); out.plate = true; }
+  }
   const keys = [/kirim ke/i, /nama penerima|penerima/i, /di-?\s?booking oleh/i, /pelanggan|customer/i];
   for (const k of keys) {
     const i = lines.findIndex(l => k.test(l));
@@ -1847,18 +2218,31 @@ function parseBooking(text) {
   if (m) { const n = Number(m[2].replace(/[oO]/g, '0').replace(/[^\d]/g, '')); if (n > 0) out.orderValue = n; }
   return out;
 }
-// foto diperkecil, abu-abu dan kontras dinaikkan supaya teks lebih mudah terbaca
-function ocrPrep(file) {
+// foto diperkecil, abu-abu dan kontras dinaikkan supaya teks lebih mudah terbaca.
+// mode 'bw': hitam-putih tegas, dipakai kalau pembacaan pertama tidak menemukan Booking ID
+function ocrPrep(file, mode) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const s = Math.min(mode === 'bw' ? 2.5 : 1, (mode === 'bw' ? 2200 : 1600) / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * s);
       c.height = Math.round(img.height * s);
       const x = c.getContext('2d');
       x.filter = 'grayscale(1) contrast(1.4)';
       x.drawImage(img, 0, 0, c.width, c.height);
+      if (mode === 'bw') {
+        const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+        let sum = 0;
+        for (let i = 0; i < p.length; i += 4) sum += p[i];
+        const avg = sum / (p.length / 4), dark = avg < 128;   // layar mode gelap: dibalik
+        for (let i = 0; i < p.length; i += 4) {
+          let on = p[i] > avg;
+          if (dark) on = !on;
+          p[i] = p[i + 1] = p[i + 2] = on ? 255 : 0;
+        }
+        x.putImageData(d, 0, 0);
+      }
       URL.revokeObjectURL(url);
       res(c);
     };
@@ -1866,29 +2250,39 @@ function ocrPrep(file) {
     img.src = url;
   });
 }
+function ocrSay(text, err) {
+  ['#ocrMsg', '#idMsg'].forEach(id => { $(id).className = 'ocr' + (err ? ' err' : ''); $(id).textContent = text; });
+}
 async function readBooking(file) {
-  const msg = $('#ocrMsg');
-  msg.className = 'ocr';
-  if (!file) { msg.textContent = ''; return; }
-  msg.textContent = 'Membaca foto booking... (pertama kali bisa sampai 20 detik)';
+  if (!file) { ocrSay(''); return; }
+  ocrSay('Membaca foto order... (pertama kali bisa sampai 20 detik)');
   try {
     await loadScript(LIB.ocr);
-    const r = await Tesseract.recognize(await ocrPrep(file), 'eng');
-    const got = parseBooking(r.data.text), filled = [];
+    let got = parseBooking((await Tesseract.recognize(await ocrPrep(file), 'eng')).data.text);
+    if (!got.orderId || got.plate) {
+      ocrSay('Booking ID belum ketemu, membaca ulang lebih teliti...');
+      const g2 = parseBooking((await Tesseract.recognize(await ocrPrep(file, 'bw'), 'eng')).data.text);
+      if (g2.orderId && !g2.plate) got.orderId = g2.orderId, got.plate = false;
+      Object.keys(g2).forEach(k => { if (got[k] == null) got[k] = g2[k]; });
+    }
+    const filled = [];
+    // isi kalau kosong, atau kalau isinya hasil foto sebelumnya (foto diganti)
     const put = (name, val, label) => {
       const el = $('#fs-delivery [name="' + name + '"]');
-      if (el && val && !String(el.value).trim()) { el.value = val; filled.push(label + ': ' + val); }
+      if (!el || !val || (String(el.value).trim() && el.dataset.auto !== '1')) return;
+      el.value = val; el.dataset.auto = '1'; filled.push(label + ': ' + val);
     };
-    put('orderId', got.orderId, 'Order ID');
+    put('orderId', got.orderId, got.plate ? 'Plat (Booking ID tidak ada)' : 'Booking ID');
     put('customer', got.customer, 'Customer');
     put('orderValue', got.orderValue, 'Value');
-    if (got.vendor && !pickVal('#fs-delivery', 'vendor')) { setPick('#fs-delivery', 'vendor', got.vendor); filled.push('Vendor: ' + got.vendor); }
-    msg.textContent = filled.length
-      ? 'Terisi otomatis dari foto: ' + filled.join(' | ') + '. Cek sebelum Submit.'
-      : 'Tidak ada data yang terbaca dari foto. Isi manual.';
+    const vin = $('#fs-delivery input[name="vendor"]');
+    if (got.vendor && vin && (!vin.value.trim() || vin.dataset.auto === '1')) {
+      setPick('#fs-delivery', 'vendor', got.vendor); vin.dataset.auto = '1'; filled.push('Vendor: ' + got.vendor);
+    }
+    if (filled.length) ocrSay('Terisi dari foto: ' + filled.join(' | ') + '. Cek sebelum Submit.');
+    else ocrSay('Booking ID tidak terbaca. Foto lebih dekat ke tulisan ID (tidak miring, tidak silau), atau ketik manual.', true);
   } catch (e) {
-    msg.className = 'ocr err';
-    msg.textContent = 'Foto tidak bisa dibaca otomatis (' + (e.message || e) + '). Isi manual.';
+    ocrSay('Foto tidak bisa dibaca otomatis (' + (e.message || e) + '). Isi manual.', true);
   }
 }
 
@@ -1911,14 +2305,16 @@ function initScan() {
 }
 
 /* ===== ON DELIVERY ===== */
-async function loadActive() {
+async function loadActive(silent) {
   try {
     const data = await api({ action: 'active' });
     if (!data.ok) return;
+    liveMark();
+    if (!changed('active', data.rows) && silent) return;
     ACTIVE = data.rows;
     renderActive();
   } catch (e) {
-    $('#activeList').innerHTML = '<p class="muted">Gagal memuat data.</p>';
+    if (!silent) $('#activeList').innerHTML = '<p class="muted">Gagal memuat data.</p>';
   }
 }
 
@@ -2094,8 +2490,44 @@ async function submitFin(ev) {
   }
 }
 
+/* ===== UPDATE OTOMATIS (tanpa refresh) =====
+   Setiap 30 detik, selama aplikasi terbuka di layar, data tab yang sedang dibuka diambil lagi.
+   Tampilan hanya digambar ulang kalau ada perubahan (input staff lain, edit di spreadsheet,
+   POD terkirim, dll). Saat HP dibuka lagi / tab kembali aktif, langsung diperbarui. */
+const LIVE_SEC = 30;
+const LAST = {};
+let POLLING = false, LAST_POLL = 0;
+function changed(k, v) {
+  const s = JSON.stringify(v);
+  if (LAST[k] === s) return false;
+  LAST[k] = s;
+  return true;
+}
+function liveMark() { $('#updated').textContent = 'Update otomatis · ' + hm(new Date()) + ' WITA'; }
+async function livePoll(force) {
+  if (POLLING || document.hidden || !getTok() || !USER.team) return;
+  if (!force && Date.now() - LAST_POLL < (LIVE_SEC - 2) * 1000) return;
+  if ($('.overlay.show:not(#detail)')) return;   // jangan ganggu saat form edit / POD terbuka
+  POLLING = true; LAST_POLL = Date.now();
+  try {
+    syncWaterDates();
+    const tab = ($('.tab.active') || {}).id;
+    const jobs = [];
+    if (canDel()) jobs.push(loadActive(true));
+    if (tab === 'tab-dash') jobs.push(load(true));
+    if (tab === 'tab-water') jobs.push(loadWater(true));
+    if (tab === 'tab-taxi' && TX.opts) jobs.push(loadTaxiList(true));
+    if (tab === 'tab-report' && $('#rp_date').value === ymd(new Date())) jobs.push(loadReport(true));
+    await Promise.all(jobs);
+  } catch (e) {}
+  finally { POLLING = false; }
+}
+setInterval(livePoll, LIVE_SEC * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) livePoll(true); });
+window.addEventListener('focus', () => livePoll(true));
+window.addEventListener('online', () => livePoll(true));
+
 init();
-setInterval(function () { if (getTok() && USER.team && canDel()) { load(); loadActive(); } }, 120000);
 </script>
 </body>
 </html>
