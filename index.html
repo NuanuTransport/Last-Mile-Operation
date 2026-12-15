@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Last Mile - Nuanu Guest Mobility</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Last Mile">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e5e7eb;--brand:#0f766e;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--info:#1d4ed8}
 *{box-sizing:border-box}
@@ -180,6 +188,21 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .tx-row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .tx-row select{width:auto;padding:6px 8px;font-size:12px}
 .b-pending{background:#fef3c7;color:var(--warn)}.b-done{background:#dcfce7;color:var(--ok)}.b-cancelled{background:#fee2e2;color:var(--bad)}
+/* ===== ANTREAN OFFLINE ===== */
+.outbox{background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:none;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:600}
+.outbox.show{display:flex}
+.outbox.err{background:#fee2e2;color:var(--bad);border-color:#fecaca}
+.outbox .btn{padding:6px 12px;font-size:13px}
+.b-queue{background:#fef3c7;color:var(--warn)}
+.ob-item{border-bottom:1px solid var(--line);padding:10px 2px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ob-item .e{color:var(--bad);font-size:12px;margin-top:2px}
+/* ===== RIWAYAT ===== */
+.hist{font-size:12px}
+.hist td{white-space:normal;vertical-align:top}
+.hist .chg{color:var(--muted)}
+/* ===== REKAP BULANAN ===== */
+.rc-up{color:var(--ok);font-weight:700}.rc-down{color:var(--bad);font-weight:700}
+.report tr.best td{background:#ecfdf5}
 /* ===== REPORT HARIAN (PDF) ===== */
 .sig-in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .sig-in input:disabled{background:#f3f4f6;color:var(--text);-webkit-text-fill-color:var(--text);opacity:1}
@@ -210,7 +233,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
   header,nav,.no-print,.overlay,main>p.muted{display:none!important}
   main{padding:0;max-width:none}
   .tab{display:none!important}
-  #tab-report{display:block!important}
+  body:not(.pr-recap) #tab-report{display:block!important}
+  body.pr-recap #tab-recap{display:block!important}
   .report{border:0;padding:0;margin:0}
   .report table{font-size:9.5px}
   .report th,.report td{padding:3px 4px}
@@ -227,6 +251,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
   <h1>Last Mile - Nuanu Guest Mobility<small id="updated">Memuat...</small></h1>
   <div class="user">
     <span id="userEmail"></span>
+    <button class="btn light" id="installBtn" style="display:none" onclick="installApp()">Install</button>
     <button class="btn light" onclick="refreshAll()">Refresh</button>
     <button class="btn light" onclick="signOut()">Keluar</button>
   </div>
@@ -236,11 +261,13 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
   <button class="active" data-tab="dash" onclick="showTab('dash')">Dashboard</button>
   <button data-tab="new" onclick="showTab('new')">Delivery Baru</button>
   <button data-tab="active" onclick="showTab('active')">Order Aktif<span class="cnt" id="activeCnt">0</span></button>
+  <button data-tab="recap" onclick="showTab('recap')">Rekap Bulanan</button>
   <button data-tab="taxi" onclick="showTab('taxi')" style="display:none">Taxi Booking</button>
   <button data-tab="water" onclick="showTab('water')">Air Mineral</button>
 </nav>
 
 <main>
+  <div class="outbox" id="outbox"></div>
   <!-- DASHBOARD -->
   <div class="tab active" id="tab-dash">
     <div class="filters">
@@ -257,6 +284,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <button class="btn ghost" data-range="7d" onclick="setRange('7d')">7 hari terakhir</button>
       <button class="btn ghost" data-range="month" onclick="setRange('month')">Bulan ini</button>
       <button class="btn ghost" data-range="lastmonth" onclick="setRange('lastmonth')">Bulan lalu</button>
+      <button class="btn ghost" onclick="searchAll()">Cari semua tanggal</button>
       <button class="btn" style="margin-left:auto" onclick="openReport()">Report Harian (PDF)</button>
     </div>
     <div class="kpis" id="kpis"></div>
@@ -393,6 +421,23 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <p class="muted" style="margin:8px 0 0">Di HP: tekan Print / Save PDF, lalu pilih Simpan sebagai PDF (Android) atau tombol Share lalu Save to Files (iPhone).</p>
     </div>
     <div class="card report" id="rp_doc"><p class="muted">Pilih tanggal.</p></div>
+  </div>
+
+  <!-- REKAP BULANAN -->
+  <div class="tab" id="tab-recap">
+    <div class="card no-print">
+      <h2>Rekap Bulanan per Driver</h2>
+      <div class="filters">
+        <label>Bulan<select id="rc_month" onchange="loadRecap()"></select></label>
+        <label>Type<select id="rc_type" onchange="renderRecap()"><option value="">Semua</option><option>Delivery</option><option>Expedition</option></select></label>
+      </div>
+      <div class="rp-btns" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button class="btn" style="padding:12px" onclick="printRecap()">Print / Save PDF</button>
+        <button class="btn ghost" style="padding:12px" id="rc_xls" onclick="exportRecap()">Download Excel</button>
+      </div>
+      <p class="muted" id="rc_msg" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card report" id="rc_doc"><p class="muted">Pilih bulan.</p></div>
   </div>
 
   <!-- TAXI BOOKING (Guest Mobility) -->
@@ -545,7 +590,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z4) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z5) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
@@ -653,7 +698,7 @@ function store(k, v) {
   } catch (e) { return ''; }
 }
 /* ===== LOGIN EMAIL + PIN ===== */
-let BOOTED = false, LAST_MS = 0;
+let BOOTED = false, LAST_MS = 0, BOOT_OFFLINE = false;
 function getTok() { return store('lm_tok') || window._tok || ''; }
 function tokEmail(t) {
   try { return atob(t.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')).split('|')[0]; }
@@ -702,6 +747,7 @@ function showTab(t) {
   if (t === 'taxi') loadTaxi();
   if (t === 'report') loadReport();
   if (t === 'new') autoTimes();
+  if (t === 'recap' && (!RC.month || RC.month !== $('#rc_month').value)) loadRecap();
   window.scrollTo(0, 0);
 }
 
@@ -751,6 +797,9 @@ function init() {
   initScan();
   initWater();
   initReport();
+  initRecap();
+  initPwa();
+  obRefresh();
   const t = getTok();
   if (!t) { showLogin(); return; }
   $('#userEmail').textContent = tokEmail(t);
@@ -764,7 +813,7 @@ const isOwner = () => USER.team === 'Taxi' || USER.team === 'Admin';
 const canTaxi = () => USER.team === 'Taxi' || USER.team === 'Admin';   // Taxi Booking: Guest Mobility & Admin
 function applyRole() {
   $('#userEmail').textContent = (USER.name || USER.email) + (USER.team ? ' · ' + USER.team : '');
-  ['dash', 'new', 'active'].forEach(t => { $('nav [data-tab="' + t + '"]').style.display = canDel() ? '' : 'none'; });
+  ['dash', 'new', 'active', 'recap'].forEach(t => { $('nav [data-tab="' + t + '"]').style.display = canDel() ? '' : 'none'; });
   $$('.owner-only').forEach(el => { el.style.display = isOwner() ? '' : 'none'; });
   $('#ws_who').textContent = 'Tercatat atas nama ' + (USER.name || USER.email) + ' (' + (USER.team === 'Last Mile' ? 'Last Mile' : 'Taxi') + ')';
   if (!$('#wd_recv').value && USER.team !== 'Last Mile') $('#wd_recv').value = USER.name || '';
@@ -779,7 +828,8 @@ async function boot() {
   const month = CAL.y + '-' + pad(CAL.m + 1);
   let b;
   try { b = await api({ action: 'boot', from: $('#from').value, to: $('#to').value, month: month }); }
-  catch (e) { $('#updated').textContent = 'Gagal memuat data'; return; }
+  catch (e) { bootCached(); return; }
+  BOOT_OFFLINE = false;
   if (!b.ok) { if (b.error !== 'unauthorized') $('#updated').textContent = 'Error: ' + b.error; return; }
   if (!b.me) return bootOld();
   USER = { email: b.me.email, name: b.me.name || '', team: b.me.team || 'Last Mile' };
@@ -791,6 +841,20 @@ async function boot() {
   changed('active', b.active || []); ACTIVE = b.active || []; renderActive();
   changed('dash', b.rows || []); applyDash(b.rows || []);
   liveMark();
+  try { store('lm_boot', JSON.stringify({ me: b.me, options: b.options || {}, active: b.active || [], at: Date.now() })); } catch (e) {}
+  obFlush();
+}
+// Tanpa sinyal saat aplikasi dibuka: pakai data terakhir yang tersimpan di HP,
+// supaya form Delivery Baru dan Kirim POD tetap bisa dipakai (masuk antrean offline).
+function bootCached() {
+  let c = null;
+  try { c = JSON.parse(store('lm_boot') || 'null'); } catch (e) {}
+  if (!c || !c.me || tokEmail(getTok()) !== c.me.email) { $('#updated').textContent = 'Tidak ada sinyal · gagal memuat data'; BOOT_OFFLINE = true; return; }
+  BOOT_OFFLINE = true;
+  USER = { email: c.me.email, name: c.me.name || '', team: c.me.team || 'Last Mile' };
+  applyRole();
+  if (canDel()) { applyOptions(c.options || {}); ACTIVE = c.active || []; renderActive(); }
+  $('#updated').textContent = 'Offline · data terakhir ' + hm(new Date(c.at)) + ' · input tetap bisa, terkirim saat ada sinyal';
 }
 async function bootOld() {
   try {
@@ -818,7 +882,7 @@ async function api(params) {
    ditekan ulang dengan isi yang sama, kode yang sama dikirim lagi dan server tidak
    menulis baris baru. Kode baru dibuat setelah berhasil, atau kalau isinya berubah. */
 const PENDING = {};
-const SIG_SKIP = ['photos', 'photo', 'itemsPhoto', 'date', 'pickupTime', 'receivedTime'];
+const SIG_SKIP = ['photos', 'photo', 'itemsPhoto', 'date', 'pickupTime', 'receivedTime', 'doneAt'];
 function newRid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 async function post(action, data) {
   const tok = getTok();
@@ -827,15 +891,362 @@ async function post(action, data) {
   const sig = JSON.stringify(data, (key, v) => SIG_SKIP.indexOf(key) >= 0 ? undefined : v);
   if (!PENDING[k] || PENDING[k].sig !== sig) PENDING[k] = { rid: newRid(), sig: sig };
   let out;
+  const canQueue = QUEUE_OK.indexOf(action) >= 0;
   try {
+    if (canQueue && navigator.onLine === false) throw new Error('offline');
     const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ tok: tok, action: action, data: data, rid: PENDING[k].rid }) });
     out = await res.json();
   } catch (e) {
+    if (canQueue) {
+      // Tidak ada sinyal: simpan di HP, kirim otomatis nanti dengan kode rid yang sama (aman, tidak dobel)
+      const item = { rid: PENDING[k].rid, action: action, data: Object.assign({ queuedAt: Date.now() }, data), at: Date.now(), label: obLabel(action, data) };
+      const saved = await obPut(item);
+      delete PENDING[k];
+      if (!saved) throw new Error('Tidak ada sinyal dan HP tidak bisa menyimpan data sementara. Coba lagi saat ada sinyal.');
+      obRefresh();
+      return { ok: true, queued: true, id: '-', status: action === 'create' ? ACTIVE_STATUS[data.type] : '', result: data.result, time: hm(new Date()) };
+    }
     throw new Error('Koneksi terputus sebelum ada jawaban dari server. Data mungkin sudah tersimpan. Tekan Simpan sekali lagi: aman, tidak akan dobel.');
   }
   if (!out.ok) { handleAuthError(out.error); throw new Error(out.error); }
   delete PENDING[k];
   return out;
+}
+
+
+/* ===== ANTREAN OFFLINE =====
+   Kalau sinyal hilang saat Submit / Kirim POD / input air / booking taxi, data (termasuk foto)
+   disimpan di HP lalu dikirim otomatis begitu sinyal kembali. Setiap data membawa kode rid,
+   jadi kalau ternyata sudah sempat masuk server, tidak akan tercatat dobel. */
+const QUEUE_OK = ['create', 'finish', 'waterSale', 'waterRestock', 'waterMove', 'waterDeposit', 'taxiCreate'];
+const QUEUE_MSG = 'Tidak ada sinyal. Data sudah disimpan di HP dan akan terkirim otomatis begitu sinyal kembali. Jangan Keluar (logout) atau hapus data browser sebelum terkirim.';
+const OB = { list: [], busy: false, mem: {} };
+function obDb() {
+  if (OB.db !== undefined) return OB.db;
+  OB.db = new Promise(res => {
+    try {
+      const rq = indexedDB.open('lm_outbox', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('q', { keyPath: 'rid' });
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return OB.db;
+}
+async function obTx(mode, fn) {
+  const db = await obDb();
+  if (!db) return fn(null);
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('q', mode), st = tx.objectStore('q');
+      const rq = fn(st);
+      tx.oncomplete = () => res(rq && rq.result !== undefined ? rq.result : true);
+      tx.onerror = tx.onabort = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+async function obPut(item) {
+  const r = await obTx('readwrite', st => st ? st.put(item) : null);
+  if (r) return true;
+  OB.mem[item.rid] = item;   // tanpa IndexedDB: simpan selama halaman terbuka
+  return true;
+}
+async function obDel(rid) { delete OB.mem[rid]; await obTx('readwrite', st => st ? st.delete(rid) : null); }
+async function obAll() {
+  const r = await obTx('readonly', st => st ? st.getAll() : null);
+  const list = (Array.isArray(r) ? r : []).concat(Object.keys(OB.mem).map(k => OB.mem[k]));
+  return list.sort((a, b) => a.at - b.at);
+}
+function obLabel(action, d) {
+  d = d || {};
+  if (action === 'create') return d.type === 'Expedition' ? 'Expedition ' + (d.orderId || '') + ' · ' + (d.name || '') : 'Delivery ' + (d.customer || '') + ' → ' + (d.dropoff || '');
+  if (action === 'finish') {
+    const r = ACTIVE.filter(x => (x.Type === 'Expedition' ? x['Order ID'] : x['System ID']) === d.id)[0];
+    return (d.result === 'Delivered' ? 'POD' : 'Rejected') + ' ' + (r ? (r['Customer Name'] || '') + ' → ' + (r['Dropoff'] || '') : d.id);
+  }
+  if (action === 'waterSale') return 'Jual air ' + d.qty + ' botol (' + d.payment + ')';
+  if (action === 'waterRestock') return 'Restock air ' + d.qty + ' botol';
+  if (action === 'waterMove') return 'Isi showcase ' + d.qty + ' botol';
+  if (action === 'waterDeposit') return 'Setoran cash ' + rpn(d.amount);
+  if (action === 'taxiCreate') return 'Booking taxi ' + (d.guest || '');
+  return action;
+}
+const obPendingFinish = id => OB.list.some(x => x.action === 'finish' && x.data.id === id);
+async function obRefresh() {
+  OB.list = await obAll();
+  const box = $('#outbox'), n = OB.list.length, bad = OB.list.filter(x => x.error).length;
+  if (!n) { box.className = 'outbox'; box.innerHTML = ''; renderActive(); return; }
+  box.className = 'outbox show' + (bad ? ' err' : '');
+  box.innerHTML = '<span>' + (bad ? bad + ' data gagal dikirim' + (n > bad ? ', ' + (n - bad) + ' menunggu sinyal' : '') : n + ' data menunggu sinyal, terkirim otomatis') + '</span>'
+    + '<span style="display:flex;gap:6px"><button class="btn" onclick="obFlush(true)">Kirim sekarang</button><button class="btn ghost" onclick="obShow()">Lihat</button></span>';
+  renderActive();
+}
+async function obFlush(manual) {
+  if (OB.busy || !getTok()) return;
+  if (manual) for (const it of OB.list) if (it.error) { delete it.error; await obPut(it); }
+  const list = (await obAll()).filter(x => !x.error);
+  if (!list.length) { obRefresh(); return; }
+  if (navigator.onLine === false) { if (manual) alert('Masih belum ada sinyal.'); return; }
+  OB.busy = true;
+  let sent = 0, stop = false;
+  try {
+    for (const it of list) {
+      let out;
+      try {
+        const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ tok: getTok(), action: it.action, data: it.data, rid: it.rid }) });
+        out = await res.json();
+      } catch (e) { stop = true; break; }      // sinyal masih jelek: coba lagi nanti
+      if (out.ok) { await obDel(it.rid); sent++; continue; }
+      if (out.error === 'unauthorized') { handleAuthError(out.error); stop = true; break; }
+      it.error = out.error || 'gagal'; await obPut(it);
+    }
+  } finally { OB.busy = false; }
+  await obRefresh();
+  if (sent) {
+    $('#updated').textContent = sent + ' data offline terkirim · ' + hm(new Date());
+    if (canDel()) { load(true); loadActive(true); }
+    if ($('#tab-water').classList.contains('active')) loadWater(true);
+    if ($('#tab-taxi').classList.contains('active') && TX.opts) loadTaxiList(true);
+  }
+  if (manual && stop && !sent) alert('Belum bisa terkirim, sinyal masih lemah. Akan dicoba lagi otomatis.');
+}
+function obShow() {
+  $('#detailBody').innerHTML = '<h3>Data di HP (belum terkirim)</h3>'
+    + (OB.list.map(it => '<div class="ob-item"><div><b>' + esc(it.label) + '</b><div class="muted">Disimpan ' + esc(new Date(it.at).toLocaleString('id-ID')) + '</div>'
+      + (it.error ? '<div class="e">Ditolak server: ' + esc(it.error) + '</div>' : '') + '</div>'
+      + '<button class="btn danger" style="padding:6px 10px;font-size:12px" onclick="obRemove(\'' + esc(it.rid) + '\')">Hapus</button></div>').join('') || '<p class="muted">Kosong.</p>')
+    + '<p class="muted" style="margin-top:10px">Data yang ditolak server (misalnya order sudah ditutup orang lain) tidak akan dikirim lagi. Hapus kalau sudah tidak perlu.</p>'
+    + '<button class="btn ghost" style="margin-top:12px;width:100%" onclick="document.getElementById(\'detail\').classList.remove(\'show\')">Tutup</button>';
+  $('#detail').classList.add('show');
+}
+async function obRemove(rid) {
+  if (!confirm('Hapus data ini dari HP? Data ini tidak akan terkirim.')) return;
+  await obDel(rid);
+  await obRefresh();
+  obShow();
+}
+window.addEventListener('online', () => { obFlush(); if (BOOT_OFFLINE) boot(); });
+setInterval(() => { if (OB.list.length) obFlush(); }, 30000);
+
+/* ===== INSTALL DI HP (PWA) ===== */
+let INSTALL_EVT = null;
+const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; if (!isStandalone()) $('#installBtn').style.display = ''; });
+window.addEventListener('appinstalled', () => { INSTALL_EVT = null; $('#installBtn').style.display = 'none'; });
+function installApp() {
+  if (INSTALL_EVT) {
+    INSTALL_EVT.prompt();
+    INSTALL_EVT.userChoice.then(() => { INSTALL_EVT = null; $('#installBtn').style.display = 'none'; }, () => {});
+    return;
+  }
+  $('#detailBody').innerHTML = '<h3>Install di HP</h3>'
+    + (isIOS()
+      ? '<p>1. Buka halaman ini di <b>Safari</b>.<br>2. Tekan tombol <b>Share</b> (kotak dengan panah ke atas).<br>3. Pilih <b>Add to Home Screen</b>, lalu <b>Add</b>.</p>'
+      : '<p>Buka menu browser (titik tiga di kanan atas), lalu pilih <b>Install app</b> atau <b>Add to Home screen</b>.</p>')
+    + '<p class="muted">Setelah terpasang, buka Last Mile dari ikon di layar HP.</p>'
+    + '<button class="btn ghost" style="margin-top:12px;width:100%" onclick="document.getElementById(\'detail\').classList.remove(\'show\')">Tutup</button>';
+  $('#detail').classList.add('show');
+}
+function initPwa() {
+  if (isIOS() && !isStandalone()) $('#installBtn').style.display = '';
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+/* ===== CARI ORDER DI SEMUA TANGGAL ===== */
+let SRCH = [];
+async function searchAll() {
+  const q = $('#q').value.trim();
+  if (q.length < 2) { $('#q').focus(); alert('Ketik minimal 2 huruf di kotak Cari (Order ID, nama customer, venue...), lalu tekan lagi.'); return; }
+  $('#detailBody').innerHTML = '<h3>Cari "' + esc(q) + '" di semua tanggal</h3><p class="muted">Mencari...</p>';
+  $('#detail').classList.add('show');
+  try {
+    const d = await api({ action: 'search', q: q });
+    if (!d.ok) throw new Error(d.error);
+    const keys = ['Order ID', 'System ID', 'Customer Name', 'No Vendor', 'Receiver', 'Dropoff', 'Vendor'], ql = q.toLowerCase();
+    SRCH = (d.rows || []).filter(r => keys.some(k => String(r[k] || '').toLowerCase().indexOf(ql) >= 0))
+      .sort((a, b) => sortKey(b).localeCompare(sortKey(a))).slice(0, 100);
+    const total = d.total || SRCH.length;
+    $('#detailBody').innerHTML = '<h3>Cari "' + esc(q) + '" di semua tanggal</h3>'
+      + '<p class="muted">' + total + ' order ditemukan' + (total > SRCH.length ? ', ditampilkan ' + SRCH.length + ' terbaru' : '') + '. Klik untuk melihat detail.</p>'
+      + (SRCH.map((r, i) => '<div class="order" onclick="openDetail(SRCH[' + i + '])"><div><div class="t">' + typeBadge(r) + esc(r['Order ID'] || r['System ID']) + ' · ' + esc(r['Customer Name']) + '</div>'
+        + '<div class="s">' + esc(r['Vendor']) + ' → ' + esc(r['Dropoff']) + '</div><div class="s">' + esc(r['Driver Last Mile'] || '-') + ' · ' + esc(r['Date']) + '</div></div>'
+        + '<div class="r"><span class="badge ' + statusKey(r['Status']) + '">' + esc(r['Status'] || '-') + '</span></div></div>').join('') || '<p class="muted">Tidak ada order yang cocok.</p>')
+      + '<button class="btn ghost" style="margin-top:14px;width:100%" onclick="document.getElementById(\'detail\').classList.remove(\'show\')">Tutup</button>';
+  } catch (e) {
+    $('#detailBody').innerHTML = '<h3>Cari</h3><p class="muted">Gagal mencari: ' + esc(e.message || e) + '</p><button class="btn ghost" style="margin-top:14px;width:100%" onclick="document.getElementById(\'detail\').classList.remove(\'show\')">Tutup</button>';
+  }
+}
+
+/* ===== RIWAYAT PERUBAHAN ORDER ===== */
+let HIST_TOK = 0;
+async function loadHistory(r) {
+  const my = ++HIST_TOK, box = () => $('#histBox');
+  const id = r.Type === 'Expedition' ? r['Order ID'] : r['System ID'];
+  if (!id) { box().innerHTML = ''; return; }
+  try {
+    const d = await api({ action: 'history', id: id });
+    if (my !== HIST_TOK || !box()) return;
+    if (!d.ok) throw new Error(d.error);
+    if (!d.items) { box().innerHTML = '<p class="muted">Riwayat belum tersedia: WebAPI perlu di-update ke versi w.</p>'; return; }
+    const val = v => /^https?:\/\//.test(v) ? 'foto ditambahkan' : esc(v);
+    const rows = d.items.map(x => '<tr><td>' + esc(x.time) + '</td><td>' + esc(x.user) + '</td><td><b>' + esc(x.action) + '</b></td><td>'
+      + (x.field ? esc(x.field) + ': ' + (x.old ? '<span class="chg">' + val(x.old) + '</span> → ' : '') + val(x.value) : '') + '</td></tr>').join('');
+    box().innerHTML = '<h3 style="font-size:14px;margin:16px 0 6px">Riwayat</h3>'
+      + (rows ? '<div class="scroll"><table class="hist"><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Perubahan</th></tr>' + rows + '</table></div>'
+        : '<p class="muted">Belum ada catatan (riwayat dicatat mulai versi w).</p>');
+  } catch (e) {
+    if (my === HIST_TOK && box()) box().innerHTML = '<p class="muted">Riwayat tidak bisa dimuat.</p>';
+  }
+}
+
+/* ===== REKAP BULANAN PER DRIVER ===== */
+const RC = { rows: [], prev: [], month: '', at: null, tables: null };
+function monthRange(m) {
+  const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7));
+  return [m + '-01', ymd(new Date(y, mo, 0))];
+}
+function prevMonth(m) { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 2, 1); return ymd(d).slice(0, 7); }
+function initRecap() {
+  const t = new Date(), opts = [];
+  for (let i = 0; i < 13; i++) {
+    const d = new Date(t.getFullYear(), t.getMonth() - i, 1);
+    opts.push('<option value="' + ymd(d).slice(0, 7) + '">' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + (i === 0 ? ' (berjalan)' : '') + '</option>');
+  }
+  $('#rc_month').innerHTML = opts.join('');
+}
+async function loadRecap() {
+  const m = $('#rc_month').value;
+  if (!m || !getTok()) return;
+  $('#rc_doc').innerHTML = '<p class="muted">Memuat...</p>';
+  try {
+    const a = monthRange(m), b = monthRange(prevMonth(m));
+    const res = await Promise.all([api({ from: a[0], to: a[1] }), api({ from: b[0], to: b[1] })]);
+    if (!res[0].ok) throw new Error(res[0].error);
+    if ($('#rc_month').value !== m) return;
+    RC.rows = res[0].rows || []; RC.prev = res[1].ok ? res[1].rows || [] : []; RC.month = m; RC.at = new Date();
+    if (!DUTY.months[m]) {
+      try { const s = await api({ action: 'schedule', month: m }); if (s.ok) { DUTY.months[m] = s.items || []; Object.assign(DUTY.shifts, s.shifts || {}); } } catch (e) {}
+    }
+    renderRecap();
+  } catch (e) {
+    $('#rc_doc').innerHTML = '<p class="muted">Gagal memuat data' + (e && e.message ? ': ' + esc(e.message) : '') + '.</p>';
+  }
+}
+function recapStats(L) {
+  const st = r => String(r['Status'] || '').toLowerCase();
+  const o = L.filter(isOnTime).length, l = L.filter(isLate).length;
+  const days = new Set(L.map(r => String(r['Date']).slice(0, 10))).size;
+  return { n: L.length, del: L.filter(r => r.Type !== 'Expedition').length, exp: L.filter(r => r.Type === 'Expedition').length,
+    done: L.filter(r => st(r) === 'delivered').length, rej: L.filter(r => st(r) === 'rejected').length,
+    open: L.filter(r => st(r) === 'on delivery' || st(r) === 'stored').length,
+    on: o, late: l, rate: o + l ? o / (o + l) * 100 : null, avg: avgDur(L), days: days };
+}
+function renderRecap() {
+  if (!RC.month) return;
+  const ty = $('#rc_type').value, m = RC.month;
+  const keep = r => !ty || r.Type === ty;
+  const L = RC.rows.filter(keep), P = RC.prev.filter(keep);
+  const drvName = r => r['Driver Last Mile'] || (r.Type === 'Expedition' ? '(paket belum diantar)' : '(tanpa driver)');
+  const groups = {}, prevG = {};
+  L.forEach(r => { (groups[drvName(r)] = groups[drvName(r)] || []).push(r); });
+  P.forEach(r => { (prevG[drvName(r)] = prevG[drvName(r)] || []).push(r); });
+  const sched = {};
+  (DUTY.months[m] || []).forEach(x => { if (!isOff(x.shift) && !/admin/i.test(x.position || '')) { const k = normKey(x.driver); sched[k] = (sched[k] || 0) + 1; } });
+  const names = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b));
+  const T = recapStats(L), TP = recapStats(P);
+  const pctTxt = v => v == null ? '-' : v.toFixed(1) + '%';
+  const delta = (a, b, unit) => {
+    if (b == null || a == null) return '';
+    const d = a - b;
+    if (!d) return ' <span class="muted">(=)</span>';
+    return ' <span class="' + (d > 0 ? 'rc-up' : 'rc-down') + '">(' + (d > 0 ? '+' : '') + (unit ? d.toFixed(1) + unit : d) + ')</span>';
+  };
+  const real = names.filter(n => !/^\(/.test(n));
+  const best = real.filter(n => recapStats(groups[n]).on + recapStats(groups[n]).late >= 5)
+    .sort((a, b) => recapStats(groups[b]).rate - recapStats(groups[a]).rate)[0];
+  const n = v => '<td class="n">' + v + '</td>';
+  const xlsDrv = [['Driver', 'Order', 'Delivery', 'Expedition', 'Delivered', 'Rejected', 'On Time', 'Late', 'On Time %', 'Avg Durasi', 'Hari aktif', 'Hari jadwal', 'Order / hari aktif', 'Order bulan lalu', 'Selisih']];
+  const drvRows = names.map(k => {
+    const s = recapStats(groups[k]), p = prevG[k] ? prevG[k].length : 0, sj = sched[normKey(k)] || 0;
+    xlsDrv.push([k, s.n, s.del, s.exp, s.done, s.rej, s.on, s.late, s.rate == null ? '' : Math.round(s.rate * 10) / 10, s.avg, s.days, sj, s.days ? Math.round(s.n / s.days * 10) / 10 : 0, p, s.n - p]);
+    return '<tr' + (k === best ? ' class="best"' : '') + '><td>' + esc(k) + (k === best ? ' ★' : '') + '</td>' + n(s.n) + n(s.del) + n(s.exp) + n(s.done) + n(s.rej) + n(s.on) + n(s.late)
+      + n(pctTxt(s.rate)) + n(s.avg) + n(s.days) + n(sj || '-') + n(s.days ? (s.n / s.days).toFixed(1) : '-') + n(p + delta(s.n, p)) + '</tr>';
+  });
+  const foot = '<td><b>TOTAL</b></td>' + n(T.n) + n(T.del) + n(T.exp) + n(T.done) + n(T.rej) + n(T.on) + n(T.late) + n(pctTxt(T.rate)) + n(T.avg) + n(T.days) + n('') + n(T.days ? (T.n / T.days).toFixed(1) : '-') + n(TP.n + delta(T.n, TP.n));
+  xlsDrv.push(['TOTAL', T.n, T.del, T.exp, T.done, T.rej, T.on, T.late, T.rate == null ? '' : Math.round(T.rate * 10) / 10, T.avg, T.days, '', T.days ? Math.round(T.n / T.days * 10) / 10 : 0, TP.n, T.n - TP.n]);
+
+  // per tanggal
+  const byDay = {};
+  L.forEach(r => { const d = String(r['Date']).slice(0, 10); (byDay[d] = byDay[d] || []).push(r); });
+  const xlsDay = [['Tanggal', 'Order', 'Delivered', 'Rejected', 'Late', 'On Time %', 'Avg Durasi']];
+  const dayRows = Object.keys(byDay).sort().map(d => {
+    const s = recapStats(byDay[d]);
+    xlsDay.push([d, s.n, s.done, s.rej, s.late, s.rate == null ? '' : Math.round(s.rate * 10) / 10, s.avg]);
+    const dt = new Date(d + 'T00:00:00');
+    return '<tr><td>' + DOW[(dt.getDay() + 6) % 7] + ', ' + dt.getDate() + '</td>' + n(s.n) + n(s.done) + n(s.rej) + n(s.late) + n(pctTxt(s.rate)) + n(s.avg) + '</tr>';
+  });
+
+  // per vendor & venue (5 teratas)
+  const top = (field, list) => rpGroup(L, r => canonName(r[field], list)).slice(0, 10)
+    .map(x => '<tr><td>' + esc(x.k) + '</td>' + n(x.L.length) + n(pctTxt(recapStats(x.L).rate)) + '</tr>');
+
+  const [y, mo] = [Number(m.slice(0, 4)), Number(m.slice(5, 7))];
+  const running = m === ymd(new Date()).slice(0, 7);
+  const kp = [['Total Order', T.n + delta(T.n, TP.n)], ['Delivered', T.done], ['Rejected', T.rej],
+    ['On Time Rate', pctTxt(T.rate) + (T.rate != null && TP.rate != null ? delta(T.rate, TP.rate, '%') : '')], ['Avg Durasi', T.avg], ['Belum selesai', T.open]];
+  RC.tables = { drv: xlsDrv, day: xlsDay };
+  $('#rc_doc').innerHTML = '<div class="rp-head"><h1>Nuanu Last Mile – Rekap Bulanan Driver</h1>'
+    + '<div class="sub">Bulan: <b>' + MONTHS[mo - 1] + ' ' + y + '</b> · Type: <b>' + (ty || 'Semua') + '</b></div>'
+    + '<div class="sub">' + (running ? 'Bulan berjalan – data sampai ' + hm(RC.at) + ' hari ini · ' : '') + 'Dibuat ' + RC.at.getDate() + ' ' + MONTHS[RC.at.getMonth()] + ' ' + RC.at.getFullYear() + ', ' + hm(RC.at) + '</div></div>'
+    + '<div class="rp-kpis">' + kp.map(x => '<div class="rp-kpi"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + '</div></div>').join('') + '</div>'
+    + '<p class="muted" style="margin:4px 0 0">Angka dalam kurung = selisih dibanding ' + MONTHS[(mo + 10) % 12] + '. ★ = On Time % tertinggi (minimal 5 order selesai). Hari jadwal = hari on duty di jadwal shift.</p>'
+    + '<h3>1. Rekap per driver</h3>'
+    + rpTable([['Driver'], ['Order', 1], ['Delivery', 1], ['Expedition', 1], ['Delivered', 1], ['Rejected', 1], ['On Time', 1], ['Late', 1], ['On Time %', 1], ['Avg Durasi', 1], ['Hari aktif', 1], ['Hari jadwal', 1], ['Order / hari', 1], ['Bulan lalu', 1]], drvRows, foot, 'Tidak ada order')
+    + '<h3>2. Rekap per tanggal</h3>'
+    + rpTable([['Tanggal'], ['Order', 1], ['Delivered', 1], ['Rejected', 1], ['Late', 1], ['On Time %', 1], ['Avg Durasi', 1]], dayRows, '', 'Tidak ada order')
+    + '<h3>3. Vendor terbanyak</h3>'
+    + rpTable([['Vendor'], ['Order', 1], ['On Time %', 1]], top('Vendor', VENDORS.concat(EXPEDITION_LIST)), '', 'Tidak ada order')
+    + '<h3>4. Venue (dropoff) terbanyak</h3>'
+    + rpTable([['Venue'], ['Order', 1], ['On Time %', 1]], top('Dropoff', VENUES), '', 'Tidak ada order');
+  $('#rc_msg').textContent = '';
+}
+function printRecap() {
+  if (!RC.month) return;
+  const t = document.title;
+  document.title = 'Rekap Last Mile ' + RC.month;
+  document.body.classList.add('pr-recap');
+  window.print();
+  setTimeout(() => { document.body.classList.remove('pr-recap'); document.title = t; }, 1500);
+}
+async function exportRecap() {
+  if (!RC.tables) return;
+  const btn = $('#rc_xls');
+  btn.disabled = true; btn.textContent = 'Menyiapkan...';
+  const ty = $('#rc_type').value;
+  const fields = ['Date', 'Type', 'Order ID', 'System ID', 'Driver Last Mile', 'Customer Name', 'Vendor', 'Pickup', 'Pickup Time', 'Dropoff', 'Dropoff Time', 'Status', 'Duration', 'On Time / Late', 'Receiver', 'Payment', 'Order Value', 'Note', 'Created by'];
+  const det = [fields].concat(RC.rows.filter(r => !ty || r.Type === ty).sort((a, b) => sortKey(a).localeCompare(sortKey(b))).map(r => fields.map(f => r[f] == null ? '' : r[f])));
+  const file = 'Rekap Last Mile ' + RC.month + (ty ? ' ' + ty : '');
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    const wb = XLSX.utils.book_new();
+    [['Per Driver', RC.tables.drv], ['Per Tanggal', RC.tables.day], ['Detail Order', det]].forEach(s => {
+      const ws = XLSX.utils.aoa_to_sheet(s[1]);
+      ws['!cols'] = s[1][0].map((h, i) => ({ wch: Math.min(40, Math.max(String(h).length, ...s[1].slice(1).map(r => String(r[i] == null ? '' : r[i]).length)) + 2) }));
+      XLSX.utils.book_append_sheet(wb, ws, s[0]);
+    });
+    XLSX.writeFile(wb, file + '.xlsx');
+  } catch (e) {
+    // cadangan: CSV (bisa dibuka di Excel)
+    const csv = RC.tables.drv.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+    a.download = file + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    $('#rc_msg').textContent = 'Excel tidak bisa disiapkan (' + (e.message || e) + '), diganti file CSV.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Download Excel';
+  }
 }
 
 /* ===== DASHBOARD ===== */
@@ -1110,8 +1521,10 @@ function openDetail(r) {
   $('#detailBody').innerHTML = '<h3>' + typeBadge(r) + esc(r['Order ID'] || r['System ID']) + '</h3>'
     + '<div class="grid">' + fields.map(f => '<div>' + lbl(r, f) + '</div><div>' + esc(r[f] || '-') + '</div>').join('') + '</div>'
     + '<div class="photos">' + photos + '</div>'
+    + '<div id="histBox"><p class="muted" style="margin-top:14px">Memuat riwayat...</p></div>'
     + '<button class="btn ghost" style="margin-top:14px;width:100%" onclick="document.getElementById(\'detail\').classList.remove(\'show\')">Tutup</button>';
   $('#detail').classList.add('show');
+  loadHistory(r);
 }
 
 /* ===== JADWAL DRIVER (KALENDER) ===== */
@@ -1553,7 +1966,7 @@ async function submitTaxi(ev) {
       pickup: $('#tx_pickup').value.trim(), dropoff: $('#tx_dropoff').value.trim(), trip: TX.trip, car: TX.car,
       paxType: TX.pax, payment: TX.pay, charges: price, driver: $('#tx_driver').value, partTime: $('#tx_pt').checked
     });
-    txMsg('Booking tersimpan: ' + out.id + ' · ' + $('#tx_guest').value.trim().toUpperCase() + ' · ' + $('#tx_date').value + ' · ' + rpn(price) + '.', 'ok');
+    if (out.queued) txMsg(QUEUE_MSG, 'ok'); else txMsg('Booking tersimpan: ' + out.id + ' · ' + $('#tx_guest').value.trim().toUpperCase() + ' · ' + $('#tx_date').value + ' · ' + rpn(price) + '.', 'ok');
     txReset();
     loadTaxiList();
   } catch (err) {
@@ -1635,6 +2048,8 @@ function refreshAll() {
   if (canDel()) { load(); loadActive(); loadCal(); }
   if ($('#tab-water').classList.contains('active')) loadWater();
   if ($('#tab-report').classList.contains('active')) loadReport();
+  if ($('#tab-recap').classList.contains('active')) loadRecap();
+  obFlush();
 }
 function initWater() {
   const t = new Date();
@@ -1863,7 +2278,7 @@ async function submitWaterSale(ev) {
       date: $('#ws_date').value, qty: $('#ws_qty').value, price: $('#ws_price').value,
       payment: $('#ws_payment').value, notes: $('#ws_notes').value.trim()
     });
-    waterMsg('Penjualan tersimpan (' + out.id + ', tanggal ' + $('#ws_date').value + ').', 'ok');
+    waterMsg(out.queued ? QUEUE_MSG : 'Penjualan tersimpan (' + out.id + ', tanggal ' + $('#ws_date').value + ').', 'ok');
     waterDateReset('#ws_date');
     $('#ws_qty').value = ''; $('#ws_notes').value = ''; wsTotal();
     loadWater();
@@ -1885,7 +2300,7 @@ async function submitWaterRestock(ev) {
       date: $('#wr_date').value, qty: wrBottles(), cost: $('#wr_cost').value,
       price: $('#wr_price').value, notes: $('#wr_notes').value.trim()
     });
-    waterMsg('Restock tersimpan (' + out.id + ').', 'ok');
+    waterMsg(out.queued ? QUEUE_MSG : 'Restock tersimpan (' + out.id + ').', 'ok');
     waterDateReset('#wr_date');
     $('#wr_qty').value = ''; $('#wr_notes').value = ''; wrTotal();
     loadWater();
@@ -1904,7 +2319,7 @@ async function submitWaterMove(ev) {
   btn.disabled = true; btn.textContent = 'Menyimpan...';
   try {
     const out = await post('waterMove', { date: $('#wm_date').value, qty: wmBottles(), notes: $('#wm_notes').value.trim() });
-    waterMsg('Isi showcase tersimpan (' + out.id + ').', 'ok');
+    waterMsg(out.queued ? QUEUE_MSG : 'Isi showcase tersimpan (' + out.id + ').', 'ok');
     waterDateReset('#wm_date');
     $('#wm_qty').value = ''; $('#wm_notes').value = ''; wmConv();
     loadWater();
@@ -1931,7 +2346,7 @@ async function submitWaterDeposit(ev) {
       date: $('#wd_date').value, from: $('#wd_from').value, amount: $('#wd_amount').value,
       receivedBy: $('#wd_recv').value.trim(), notes: $('#wd_notes').value.trim()
     });
-    waterMsg('Setoran tersimpan (' + out.id + ').', 'ok');
+    waterMsg(out.queued ? QUEUE_MSG : 'Setoran tersimpan (' + out.id + ').', 'ok');
     waterDateReset('#wd_date');
     $('#wd_amount').value = ''; $('#wd_notes').value = '';
     loadWater();
@@ -2095,10 +2510,10 @@ async function submitDelivery(ev) {
       data.itemsPhoto = await compress($('#f_items').files[0]);
     }
     const out = await post('create', data);
-    msg.textContent = data.type + ' tersimpan dengan status ' + out.status + '. ID: ' + out.id;
+    msg.textContent = out.queued ? QUEUE_MSG : data.type + ' tersimpan dengan status ' + out.status + '. ID: ' + out.id;
     msg.className = 'msg ok';
     resetForm();
-    load(); loadActive();
+    if (!out.queued) { load(); loadActive(); }
   } catch (err) {
     msg.textContent = 'Gagal menyimpan: ' + err.message;
     msg.className = 'msg err';
@@ -2375,14 +2790,16 @@ function renderActive() {
     const when = isExp ? '<span class="badge b-stored">Stored</span> Received ' + esc(String(r['Pickup Time'] || '').slice(0, 16))
       : 'Pickup ' + esc(r['Pickup']) + ' ' + esc(timeOf(r['Pickup Time']));
     const note = r['Note'] ? ' · ' + esc(r['Note']) : '';
+    const waiting = obPendingFinish(isExp ? r['Order ID'] : r['System ID']);
     return '<div class="job">'
       + '<div class="t">' + typeBadge(r) + esc(r['Customer Name']) + ' → ' + esc(r['Dropoff']) + '</div>'
       + '<div class="s">' + sub + '</div>'
       + '<div class="s">' + when + note + '</div>' + cod
       + '<div class="row">' + el
-      + '<div class="acts"><button class="btn ghost" onclick="openEdit(' + i + ')">Edit</button>'
-      + '<button class="btn danger" onclick="openFin(' + i + ',\'Rejected\')">Rejected</button>'
-      + '<button class="btn" onclick="openFin(' + i + ',\'Delivered\')">Kirim POD</button></div>'
+      + (waiting ? '<span class="badge b-queue">POD tersimpan di HP, menunggu sinyal</span>'
+        : '<div class="acts"><button class="btn ghost" onclick="openEdit(' + i + ')">Edit</button>'
+        + '<button class="btn danger" onclick="openFin(' + i + ',\'Rejected\')">Rejected</button>'
+        + '<button class="btn" onclick="openFin(' + i + ',\'Delivered\')">Kirim POD</button></div>')
       + '</div></div>';
   }).join('');
   $('#activeList').innerHTML = html || '<p class="muted">Tidak ada order aktif.</p>';
@@ -2510,12 +2927,13 @@ async function submitFin(ev) {
       result: result,
       receiver: $('#finReceiver').value.trim(),
       reason: $('#finReason').value.trim(),
-      photo: photo
+      photo: photo,
+      doneAt: Date.now()
     });
     closeFin();
-    $('#activeMsg').textContent = 'Order ' + out.id + ' ' + out.result + ' pukul ' + out.time + '.';
+    $('#activeMsg').textContent = out.queued ? result + ' pukul ' + out.time + '. ' + QUEUE_MSG : 'Order ' + out.id + ' ' + out.result + ' pukul ' + out.time + '.';
     $('#activeMsg').className = 'msg ok';
-    loadActive(); load();
+    if (out.queued) renderActive(); else { loadActive(); load(); }
   } catch (err) {
     msg.textContent = 'Gagal: ' + err.message;
     msg.className = 'msg err';
