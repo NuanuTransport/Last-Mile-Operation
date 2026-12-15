@@ -569,7 +569,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z2) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
@@ -693,7 +693,7 @@ function store(k, v) {
   } catch (e) { return ''; }
 }
 /* ===== LOGIN EMAIL + PIN ===== */
-let BOOTED = false;
+let BOOTED = false, LAST_MS = 0;
 function getTok() { return store('lm_tok') || window._tok || ''; }
 function tokEmail(t) {
   try { return atob(t.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')).split('|')[0]; }
@@ -812,8 +812,28 @@ function applyRole() {
   $('nav [data-tab="taxi"]').style.display = canTaxi() ? '' : 'none';
   if (!canDel()) showTab('taxi');
 }
+// Satu permintaan "boot" berisi akun, pilihan form, dashboard, order aktif dan jadwal.
+// Kalau WebAPI masih versi lama (belum ada boot), otomatis pakai cara lama.
 async function boot() {
   BOOTED = true;
+  if (!CAL.y) { const t = new Date(); CAL.y = t.getFullYear(); CAL.m = t.getMonth(); }
+  const month = CAL.y + '-' + pad(CAL.m + 1);
+  let b;
+  try { b = await api({ action: 'boot', from: $('#from').value, to: $('#to').value, month: month }); }
+  catch (e) { $('#updated').textContent = 'Gagal memuat data'; return; }
+  if (!b.ok) { if (b.error !== 'unauthorized') $('#updated').textContent = 'Error: ' + b.error; return; }
+  if (!b.me) return bootOld();
+  USER = { email: b.me.email, name: b.me.name || '', team: b.me.team || 'Last Mile' };
+  if (b.version) $('#srvVer').textContent = 'Server: ' + b.version;
+  applyRole();
+  if (!canDel()) { $('#updated').textContent = 'Air Mineral · Guest Mobility'; return; }
+  applyOptions(b.options || {});
+  if (b.schedule) applySchedule(b.schedule, month);
+  changed('active', b.active || []); ACTIVE = b.active || []; renderActive();
+  changed('dash', b.rows || []); applyDash(b.rows || []);
+  liveMark();
+}
+async function bootOld() {
   try {
     const me = await api({ action: 'me' });
     if (!me.ok) { if (me.error !== 'unauthorized') $('#updated').textContent = 'Error: ' + me.error; return; }
@@ -829,7 +849,9 @@ async function api(params) {
   if (!tok) { showLogin('Silakan masuk.'); return { ok: false, error: 'unauthorized' }; }
   const all = Object.assign({ tok: tok }, params);
   const qs = Object.keys(all).map(k => k + '=' + encodeURIComponent(all[k])).join('&');
+  const t0 = Date.now();
   const data = await (await fetch(API_URL + '?' + qs)).json();
+  LAST_MS = Date.now() - t0;
   if (!data.ok) handleAuthError(data.error);
   return data;
 }
@@ -869,14 +891,18 @@ async function load(silent) {
     if (key !== $('#from').value + '|' + $('#to').value) return;   // tanggal sudah diganti saat menunggu
     liveMark();
     if (!changed('dash', data.rows) && silent) return;
-    ROWS = data.rows;
-    fillOptions('#driver', 'Driver Last Mile');
-    fillOptions('#status', 'Status');
-    render(silent);
-    loadDuty();
+    applyDash(data.rows, silent);
   } catch (err) {
     if (!silent) $('#updated').textContent = 'Gagal memuat data';
   }
+}
+
+function applyDash(rows, silent) {
+  ROWS = rows;
+  fillOptions('#driver', 'Driver Last Mile');
+  fillOptions('#status', 'Status');
+  render(silent);
+  loadDuty();
 }
 
 function fillOptions(sel, key) {
@@ -1146,21 +1172,26 @@ async function loadCal() {
   if (!CAL.y) { const t = new Date(); CAL.y = t.getFullYear(); CAL.m = t.getMonth(); }
   $('#calTitle').textContent = MONTHS[CAL.m] + ' ' + CAL.y;
   try {
-    const data = await api({ action: 'schedule', month: CAL.y + '-' + pad(CAL.m + 1) });
-    if (!data.ok) {
-      if (data.error !== 'unauthorized') $('#cal').innerHTML = '<p class="muted" style="grid-column:1/-1">' + esc(data.error) + '</p>';
-      return;
-    }
-    CAL.items = data.items;
-    CAL.shifts = data.shifts || {};
-    const drivers = [...new Set(CAL.items.map(x => x.driver))].sort();
-    const sel = $('#calDriver'), cur = sel.value;
-    sel.innerHTML = '<option value="">Semua driver</option>' + drivers.map(d => '<option>' + esc(d) + '</option>').join('');
-    if (drivers.includes(cur)) sel.value = cur;
-    renderCal();
+    const month = CAL.y + '-' + pad(CAL.m + 1);
+    const data = await api({ action: 'schedule', month: month });
+    if (data.error === 'unauthorized') return;
+    applySchedule(data, month);
   } catch (e) {
     $('#cal').innerHTML = '<p class="muted" style="grid-column:1/-1">Gagal memuat jadwal.</p>';
   }
+}
+function applySchedule(data, month) {
+  if (!data.ok) { $('#cal').innerHTML = '<p class="muted" style="grid-column:1/-1">' + esc(data.error || 'Jadwal tidak bisa dimuat') + '</p>'; return; }
+  CAL.items = data.items || [];
+  CAL.shifts = data.shifts || {};
+  DUTY.months[month] = CAL.items;                // dipakai juga untuk grafik Jam Sibuk
+  Object.assign(DUTY.shifts, CAL.shifts);
+  const drivers = [...new Set(CAL.items.map(x => x.driver))].sort();
+  const sel = $('#calDriver'), cur = sel.value;
+  sel.innerHTML = '<option value="">Semua driver</option>' + drivers.map(d => '<option>' + esc(d) + '</option>').join('');
+  if (drivers.includes(cur)) sel.value = cur;
+  $('#calTitle').textContent = MONTHS[CAL.m] + ' ' + CAL.y;
+  renderCal();
 }
 function calMove(n) {
   CAL.m += n;
@@ -2008,9 +2039,13 @@ async function loadOptions() {
   try {
     const o = await api({ action: 'options' });
     if (!o.ok) return;
+    applyOptions(o);
+  } catch (e) {}
+}
+function applyOptions(o) {
     const fill = (id, list) => { $(id).innerHTML = list.map(v => '<option value="' + esc(v) + '">').join(''); };
     DRIVERS = o.drivers || [];
-    const opts = o.drivers.map(v => '<option>' + esc(v) + '</option>').join('');
+    const opts = DRIVERS.map(v => '<option>' + esc(v) + '</option>').join('');
     const cur = $('#f_driver').value;
     $('#f_driver').innerHTML = '<option value="">Pilih driver</option>' + opts;
     if (cur) $('#f_driver').value = cur;
@@ -2024,7 +2059,6 @@ async function loadOptions() {
     GEO = o.geofences || [];
     lmRender();
     renderActive();
-  } catch (e) {}
 }
 
 function setType(t) {
@@ -2735,7 +2769,7 @@ function changed(k, v) {
   LAST[k] = s;
   return true;
 }
-function liveMark() { $('#updated').textContent = 'Update otomatis · ' + hm(new Date()) + ' WITA'; }
+function liveMark() { $('#updated').textContent = 'Update otomatis · ' + hm(new Date()) + ' WITA' + (LAST_MS ? ' · server ' + (LAST_MS / 1000).toFixed(1).replace('.', ',') + ' dtk' : ''); }
 async function livePoll(force) {
   if (POLLING || document.hidden || !getTok() || !USER.team) return;
   if (!force && Date.now() - LAST_POLL < (LIVE_SEC - 2) * 1000) return;
