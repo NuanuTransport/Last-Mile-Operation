@@ -165,6 +165,13 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .tile .p{font-weight:700;color:var(--brand);font-size:13px}
 .tile.custom{border-style:dashed;color:var(--muted)}
 .pos-right{position:sticky;top:56px}
+/* Delivery Baru model POS: form panjang tidak ikut melekat, panel venue yang melekat */
+#newForm.pos-right{position:static}
+@media(min-width:861px){#tab-new .pos-left{position:sticky;top:56px}}
+.geo-box{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:12px;background:#f9fafb;font-size:13px}
+.geo-box .btn{padding:6px 10px;font-size:12px}
+.geo-ok{color:var(--ok);font-weight:600}.geo-bad{color:var(--warn);font-weight:600}
+.tile .p.muted{color:var(--muted);font-weight:600}
 .cart{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#f9fafb}
 .cart .t{font-weight:700}
 .cart .s{font-size:12px;color:var(--muted);margin-top:2px}
@@ -303,7 +310,22 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
   <!-- DELIVERY BARU -->
   <div class="tab" id="tab-new">
     <div class="msg" id="formMsg"></div>
-    <form id="newForm" class="card" onsubmit="submitDelivery(event)">
+    <div class="pos">
+    <div class="card pos-left">
+      <div class="geo-box">
+        <span id="geoTxt" class="muted">Lokasi belum diambil</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn ghost" onclick="geoRefresh(true)">Perbarui Lokasi</button>
+          <button type="button" class="btn ghost admin-only" style="display:none" onclick="openGeoSet()">Atur Titik Venue</button>
+        </span>
+      </div>
+      <label id="lmChipLbl">Vendor</label>
+      <div class="chips" id="lm_vendor"></div>
+      <div class="pos-bar"><input type="search" id="lm_q" placeholder="Cari venue..." oninput="lmTiles()"></div>
+      <p class="muted" id="lm_tilesLbl" style="margin:-4px 0 8px">Pilih venue tujuan (Dropoff)</p>
+      <div class="tiles" id="lm_tiles"></div>
+    </div>
+    <form id="newForm" class="card pos-right" onsubmit="submitDelivery(event)">
       <input type="hidden" name="type" id="f_type" value="Delivery">
       <div class="seg">
         <button type="button" class="type-btn active" data-type="Delivery" onclick="setType('Delivery')">Delivery</button>
@@ -326,6 +348,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
         <h2 style="margin-top:18px">Pickup &amp; Dropoff</h2>
         <div class="form-grid">
           <div data-venue="pickup" data-label="Pickup" data-req="1"></div>
+          <p class="muted full" id="geoPickInfo" style="margin:-6px 0 0">Pickup terisi otomatis dari lokasi HP (geofence) kalau Anda berada di area venue.</p>
           <label>Pickup Time<input type="time" name="pickupTime" data-auto="time" readonly class="auto"><span class="muted">Otomatis tercatat saat tombol Submit ditekan</span></label>
           <div data-venue="dropoff" data-label="Dropoff" data-req="1"></div>
           <label class="full">Note<textarea name="note"></textarea></label>
@@ -357,6 +380,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <p class="muted" style="margin-top:14px">Status otomatis <b id="statusInfo">On Delivery</b> setelah submit. Created by terisi otomatis dari email login Anda.</p>
       <button class="btn" id="submitBtn" style="width:100%;padding:12px">Submit</button>
     </form>
+    </div>
   </div>
 
   <!-- ON DELIVERY -->
@@ -545,7 +569,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 28 Nov 2026 (y) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
@@ -612,6 +636,21 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
   </div>
 </div>
 
+<div class="overlay" id="geoSet" onclick="if(event.target===this)closeGeoSet()">
+  <div class="modal" style="max-width:440px">
+    <h3>Atur Titik Venue (Geofence)</h3>
+    <p class="muted" style="margin:-6px 0 12px">Berdiri di depan / di dalam venue, lalu simpan. Lokasi HP Anda saat ini menjadi titik tengah venue.</p>
+    <form onsubmit="submitGeoSet(event)">
+      <label><span class="req">Venue</span><select id="gs_venue" required onchange="gsInfo()"></select></label>
+      <label style="margin-top:10px">Radius (meter)<input type="number" id="gs_r" min="10" max="1000" step="5" value="60" inputmode="numeric"><span class="muted">Venue kecil 30-50 m, gedung besar / area luas 80-150 m</span></label>
+      <p class="muted" id="gs_info" style="margin:10px 0 0"></p>
+      <div class="msg" id="gsMsg" style="margin-top:12px"></div>
+      <button class="btn" id="gsBtn" style="margin-top:14px;width:100%;padding:12px">Simpan Lokasi Saya Sebagai Titik Venue</button>
+      <button type="button" class="btn ghost" style="margin-top:8px;width:100%" onclick="closeGeoSet()">Tutup</button>
+    </form>
+  </div>
+</div>
+
 <div class="overlay" id="fin" onclick="if(event.target===this)closeFin()">
   <div class="modal" style="max-width:440px">
     <h3 id="finTitle"></h3>
@@ -620,6 +659,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <label id="finReasonWrap"><span class="req">Alasan Rejected</span><textarea id="finReason" placeholder="Contoh: penerima tidak ditemukan, alamat salah..."></textarea></label>
       <label style="margin-top:12px"><span id="finPhotoLbl">Foto POD</span><input type="file" accept="image/*" id="finPhoto"><img class="photo-prev" id="prev_fin"></label>
       <p class="muted" id="finDriverInfo" style="margin-top:10px">Driver tercatat otomatis dari akun yang login.</p>
+      <p class="muted" id="finGeo" style="margin:10px 0 0"></p>
       <label id="finReceiverWrap" style="margin-top:12px"><span class="req">Nama Penerima</span><input id="finReceiver"></label>
       <div class="msg" id="finMsg" style="margin-top:12px"></div>
       <button class="btn" id="finBtn" style="margin-top:14px;width:100%;padding:12px"></button>
@@ -701,7 +741,7 @@ function showTab(t) {
   if (t === 'water') loadWater();
   if (t === 'taxi') loadTaxi();
   if (t === 'report') loadReport();
-  if (t === 'new') autoTimes();
+  if (t === 'new') { autoTimes(); lmRender(); geoRefresh(false); }
   window.scrollTo(0, 0);
 }
 
@@ -766,6 +806,7 @@ function applyRole() {
   $('#userEmail').textContent = (USER.name || USER.email) + (USER.team ? ' · ' + USER.team : '');
   ['dash', 'new', 'active'].forEach(t => { $('nav [data-tab="' + t + '"]').style.display = canDel() ? '' : 'none'; });
   $$('.owner-only').forEach(el => { el.style.display = isOwner() ? '' : 'none'; });
+  $$('.admin-only').forEach(el => { el.style.display = USER.team === 'Admin' ? '' : 'none'; });
   $('#ws_who').textContent = 'Tercatat atas nama ' + (USER.name || USER.email) + ' (' + (USER.team === 'Last Mile' ? 'Last Mile' : 'Taxi') + ')';
   if (!$('#wd_recv').value && USER.team !== 'Last Mile') $('#wd_recv').value = USER.name || '';
   $('nav [data-tab="taxi"]').style.display = canTaxi() ? '' : 'none';
@@ -796,7 +837,7 @@ async function api(params) {
    ditekan ulang dengan isi yang sama, kode yang sama dikirim lagi dan server tidak
    menulis baris baru. Kode baru dibuat setelah berhasil, atau kalau isinya berubah. */
 const PENDING = {};
-const SIG_SKIP = ['photos', 'photo', 'itemsPhoto', 'date', 'pickupTime', 'receivedTime'];
+const SIG_SKIP = ['photos', 'photo', 'itemsPhoto', 'date', 'pickupTime', 'receivedTime', 'gps'];
 function newRid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 async function post(action, data) {
   const tok = getTok();
@@ -1949,10 +1990,12 @@ function venueField(name, label, req, val) { return pickField('venue', name, lab
 function venuePick(sel) {
   const t = sel.parentNode.querySelector('.venue-txt'), other = sel.value === '__other';
   t.dataset.auto = '';
+  t.dataset.geo = '';
   t.style.display = other ? '' : 'none';
   t.required = other && sel.required;
   t.value = other ? '' : sel.value;
   if (other) t.focus();
+  lmSoon();
 }
 function mountVenues(root) {
   root.querySelectorAll('[data-venue]').forEach(el => {
@@ -1978,6 +2021,8 @@ async function loadOptions() {
     fill('#dl_pickup', o.pickups || []);
     fill('#dl_location', o.locations || []);
     fill('#dl_exp', o.expeditions || []);
+    GEO = o.geofences || [];
+    lmRender();
     renderActive();
   } catch (e) {}
 }
@@ -2012,7 +2057,12 @@ function resetForm() {
   $$('#newForm .venue-txt').forEach(t => { t.style.display = 'none'; t.required = false; t.value = ''; });
   ['#ocrMsg', '#expMsg', '#idMsg'].forEach(id => { $(id).textContent = ''; $(id).className = 'ocr'; });
   $$('#fs-delivery [data-auto="1"]').forEach(el => { el.dataset.auto = ''; });
+  $$('#newForm .venue-txt').forEach(t => { t.dataset.geo = ''; });
+  $('#lm_q').value = '';
+  $('#geoPickInfo').textContent = 'Pickup terisi otomatis dari lokasi HP (geofence) kalau Anda berada di area venue.';
   toggleCod();
+  geoAutoPickup();
+  lmRender();
 }
 
 // Date & Pickup Time / Received di form Delivery Baru TIDAK bisa diisi manual.
@@ -2053,7 +2103,11 @@ async function submitDelivery(ev) {
   msg.className = 'msg';
   try {
     autoTimes();   // Date + Pickup Time / Received = saat tombol Submit ditekan
+    btn.textContent = 'Cek lokasi...';
+    const gps = await geoGet(false);
+    btn.textContent = 'Mengirim...';
     const data = Object.fromEntries(new FormData(f).entries());
+    data.gps = gps;
     if (data.type === 'Delivery') {
       data.photos = {};
       for (const inp of $$('input[data-photo]')) data.photos[inp.dataset.photo] = await compress(inp.files[0]);
@@ -2061,7 +2115,7 @@ async function submitDelivery(ev) {
       data.itemsPhoto = await compress($('#f_items').files[0]);
     }
     const out = await post('create', data);
-    msg.textContent = data.type + ' tersimpan dengan status ' + out.status + '. ID: ' + out.id;
+    msg.textContent = data.type + ' tersimpan dengan status ' + out.status + '. ID: ' + out.id + (out.geofence ? ' · Lokasi: ' + out.geofence : '');
     msg.className = 'msg ok';
     resetForm();
     load(); loadActive();
@@ -2071,6 +2125,181 @@ async function submitDelivery(ev) {
   } finally {
     btn.disabled = false; btn.textContent = label;
     window.scrollTo(0, 0);
+  }
+}
+
+/* ===== DELIVERY BARU MODEL POS + GEOFENCE =====
+   Kiri: pilih vendor / ekspedisi (chip) dan venue tujuan (tile), seperti Taxi Booking.
+   Lokasi HP dicocokkan ke titik venue di tab Geofence:
+   - Pickup terisi otomatis dengan venue tempat driver berada (Delivery).
+   - Saat Submit dan saat Kirim POD / Rejected, koordinat HP ikut dikirim dan dicatat di sheet.
+   - Saat POD, aplikasi memberi tahu kalau driver berada di luar area venue tujuan (tidak memblokir). */
+let GEO = [];
+const LM = { pos: null, at: 0, err: '', busy: null, t: 0 };
+const GEO_TOL = 30;   // toleransi akurasi GPS maksimal (meter), sama dengan server
+const lmIsExp = () => $('#f_type').value === 'Expedition';
+const lmScope = () => lmIsExp() ? '#fs-exp' : '#fs-delivery';
+function lmSoon() { clearTimeout(LM.t); LM.t = setTimeout(() => { lmChips(); lmTiles(); }, 30); }
+function lmRender() { lmChips(); lmTiles(); geoShow(); }
+function lmChips() {
+  const exp = lmIsExp(), list = exp ? EXPEDITION_LIST : VENDORS;
+  const cur = pickVal(lmScope(), exp ? 'expedition' : 'vendor');
+  $('#lmChipLbl').textContent = exp ? 'Ekspedisi' : 'Vendor';
+  $('#lm_vendor').innerHTML = list.map((v, i) => '<button type="button" class="chip-b' + (cur && normKey(v) === normKey(canonName(cur, list)) ? ' on' : '') + '" onclick="lmVendor(' + i + ')">' + esc(v) + '</button>').join('');
+}
+function lmVendor(i) {
+  const exp = lmIsExp(), name = exp ? 'expedition' : 'vendor';
+  setPick(lmScope(), name, (exp ? EXPEDITION_LIST : VENDORS)[i]);
+  const inp = $(lmScope() + ' input[name="' + name + '"]');
+  if (inp) inp.dataset.auto = '';
+}
+function lmTiles() {
+  const exp = lmIsExp(), field = exp ? 'location' : 'dropoff';
+  const cur = pickVal(lmScope(), field), q = $('#lm_q').value.trim().toLowerCase();
+  const admin = USER.team === 'Admin';
+  $('#lm_tilesLbl').textContent = exp ? 'Pilih lokasi penerima (Location)' : 'Pilih venue tujuan (Dropoff)';
+  const html = VENUES.map((v, i) => {
+    if (q && v.toLowerCase().indexOf(q) < 0) return '';
+    const g = geoOf(v);
+    let sub = '';
+    if (g && LM.pos) sub = '<span class="p">' + fmtDist(geoDist(LM.pos, g)) + '</span>';
+    else if (!g && admin) sub = '<span class="p muted">belum ada titik</span>';
+    return '<button type="button" class="tile' + (cur && normKey(cur) === normKey(v) ? ' on' : '') + '" onclick="lmPick(' + i + ')"><span class="n">' + esc(v) + '</span>' + sub + '</button>';
+  }).join('');
+  const other = cur && !VENUES.some(v => normKey(v) === normKey(cur));
+  $('#lm_tiles').innerHTML = html + '<button type="button" class="tile custom' + (other ? ' on' : '') + '" onclick="lmPick(-1)"><span class="n">' + (other ? esc(cur) : 'Lokasi lain') + '</span><span class="p muted">ketik sendiri</span></button>';
+}
+function lmPick(i) {
+  const field = lmIsExp() ? 'location' : 'dropoff';
+  if (i < 0) {
+    const inp = $(lmScope() + ' input[name="' + field + '"]');
+    const sel = inp.closest('label').querySelector('select.venue-sel');
+    sel.value = '__other'; venuePick(sel);
+    if (window.innerWidth < 860) inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  setPick(lmScope(), field, VENUES[i]);
+  if (window.innerWidth < 860) $('#newForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---- GPS & geofence ----
+function geoDist(a, b) {
+  const R = 6371000, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+const fmtDist = m => m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : m + ' m';
+const geoOf = name => GEO.find(g => normKey(g.name) === normKey(name));
+const geoIn = (p, g) => geoDist(p, g) <= g.r + Math.min(p.acc || 0, GEO_TOL);
+function geoNear(p) {
+  let best = null;
+  GEO.forEach(g => {
+    const d = geoDist(p, g), inside = geoIn(p, g);
+    if (!best || (inside && !best.inside) || (inside === best.inside && d < best.dist)) best = { name: g.name, dist: d, inside: inside };
+  });
+  return best;
+}
+// fresh = paksa ambil lokasi baru; selain itu lokasi < 60 detik dipakai ulang
+function geoGet(fresh) {
+  if (!fresh && LM.pos && Date.now() - LM.at < 60000) return Promise.resolve(LM.pos);
+  if (LM.busy) return LM.busy;
+  LM.busy = new Promise(res => {
+    if (!navigator.geolocation) { LM.err = 'HP / browser tidak mendukung GPS'; return res(null); }
+    navigator.geolocation.getCurrentPosition(p => {
+      LM.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) };
+      LM.at = Date.now(); LM.err = '';
+      res(LM.pos);
+    }, e => {
+      LM.err = e.code === 1 ? 'Izin lokasi ditolak. Aktifkan izin Lokasi untuk browser ini, lalu tekan Perbarui Lokasi.'
+        : 'Lokasi belum didapat. Pastikan GPS aktif, lalu tekan Perbarui Lokasi.';
+      res(null);
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: fresh ? 0 : 30000 });
+  }).finally(() => { LM.busy = null; });
+  return LM.busy;
+}
+async function geoRefresh(fresh) {
+  if (fresh || !LM.pos) $('#geoTxt').textContent = 'Mencari lokasi...';
+  await geoGet(fresh);
+  geoAutoPickup();
+  geoShow();
+  lmTiles();
+}
+function geoShow() {
+  const el = $('#geoTxt');
+  if (!LM.pos) { el.innerHTML = LM.err ? '<span class="warn">' + esc(LM.err) + '</span>' : 'Lokasi belum diambil'; return; }
+  const n = geoNear(LM.pos), acc = ' <span class="muted">(akurasi ±' + LM.pos.acc + ' m)</span>';
+  if (!n) el.innerHTML = 'Lokasi didapat. Titik venue belum diatur di tab Geofence.' + acc;
+  else if (n.inside) el.innerHTML = 'Posisi Anda: <span class="geo-ok">' + esc(n.name) + '</span>' + acc;
+  else el.innerHTML = '<span class="geo-bad">Di luar area venue</span>, terdekat ' + esc(n.name) + ' ' + fmtDist(n.dist) + acc;
+}
+// Pickup diisi venue tempat driver berada, kecuali sudah dipilih manual
+function geoAutoPickup() {
+  if (lmIsExp() || !LM.pos) return;
+  const n = geoNear(LM.pos);
+  const inp = $('#fs-delivery input[name="pickup"]');
+  if (!inp || !n || !n.inside) return;
+  if (inp.value.trim() && inp.dataset.geo !== '1') return;
+  setPick('#fs-delivery', 'pickup', n.name);
+  inp.dataset.geo = '1';
+  $('#geoPickInfo').innerHTML = 'Pickup terisi otomatis dari lokasi HP: <b>' + esc(n.name) + '</b>. Ganti manual kalau tidak sesuai.';
+}
+// Info di jendela POD: apakah driver sudah di area venue tujuan
+async function finGeo(r) {
+  const el = $('#finGeo');
+  el.textContent = 'Mengecek lokasi...';
+  const p = await geoGet(true);
+  if (!FIN || FIN.r !== r) return;
+  if (!p) { el.innerHTML = '<span class="warn">' + esc(LM.err || 'Lokasi tidak didapat') + '</span> POD tetap bisa dikirim, tercatat tanpa GPS.'; return; }
+  const g = geoOf(r['Dropoff']);
+  if (!g) { el.textContent = 'Titik venue ' + (r['Dropoff'] || '-') + ' belum diatur, lokasi tetap dicatat.'; return; }
+  const d = geoDist(p, g);
+  el.innerHTML = geoIn(p, g)
+    ? '<span class="geo-ok">Lokasi sesuai: di ' + esc(g.name) + ' (' + fmtDist(d) + ')</span>'
+    : '<span class="geo-bad">Anda di luar area ' + esc(g.name) + ' (' + fmtDist(d) + ' dari titik venue).</span> POD tetap bisa dikirim, tercatat di luar geofence.';
+}
+
+// ---- atur titik venue (Admin) ----
+function openGeoSet() {
+  const names = VENUES.concat(GEO.map(g => g.name).filter(n => !VENUES.some(v => normKey(v) === normKey(n))));
+  const cur = $('#gs_venue').value || (LM.pos && geoNear(LM.pos) && geoNear(LM.pos).inside ? geoNear(LM.pos).name : '');
+  $('#gs_venue').innerHTML = '<option value="">Pilih venue</option>' + names.map(n => '<option value="' + esc(n) + '">' + (geoOf(n) ? '✓ ' : '') + esc(n) + '</option>').join('');
+  $('#gs_venue').value = cur;
+  $('#gsMsg').className = 'msg';
+  $('#geoSet').classList.add('show');
+  gsInfo();
+  geoGet(true).then(gsInfo);
+}
+function closeGeoSet() { $('#geoSet').classList.remove('show'); }
+function gsInfo() {
+  const g = geoOf($('#gs_venue').value);
+  if (g) $('#gs_r').value = g.r;
+  const here = LM.pos ? 'Lokasi Anda: ' + LM.pos.lat.toFixed(6) + ', ' + LM.pos.lng.toFixed(6) + ' (±' + LM.pos.acc + ' m)' : (LM.err || 'Mencari lokasi...');
+  $('#gs_info').textContent = (g ? 'Titik sekarang: ' + g.lat.toFixed(6) + ', ' + g.lng.toFixed(6) + ', radius ' + g.r + ' m' + (LM.pos ? ' · jarak dari Anda ' + fmtDist(geoDist(LM.pos, g)) : '') + '. ' : 'Venue ini belum punya titik. ') + here;
+}
+async function submitGeoSet(ev) {
+  ev.preventDefault();
+  const venue = $('#gs_venue').value, btn = $('#gsBtn');
+  btn.disabled = true; btn.textContent = 'Mengambil lokasi...';
+  $('#gsMsg').className = 'msg';
+  try {
+    const p = await geoGet(true);
+    if (!p) throw new Error(LM.err || 'Lokasi tidak didapat');
+    gsInfo();
+    if (p.acc > 30 && !confirm('Akurasi GPS ±' + p.acc + ' m (kurang akurat). Sebaiknya tunggu sebentar di luar ruangan lalu coba lagi.\nTetap simpan?')) return;
+    btn.textContent = 'Menyimpan...';
+    const out = await post('geoSet', { venue: venue, lat: p.lat, lng: p.lng, acc: p.acc, radius: Number($('#gs_r').value) || 60 });
+    GEO = out.geofences || GEO;
+    $('#gsMsg').textContent = 'Titik ' + out.venue + ' tersimpan (radius ' + out.radius + ' m).';
+    $('#gsMsg').className = 'msg ok';
+    openGeoSet();
+    $('#gs_venue').value = out.venue; gsInfo();
+    geoShow(); lmTiles();
+  } catch (err) {
+    $('#gsMsg').textContent = /unknown action/i.test(err.message) ? 'Gagal: WebAPI belum versi terbaru (t). Deploy ulang dulu.' : 'Gagal: ' + err.message;
+    $('#gsMsg').className = 'msg err';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Simpan Lokasi Saya Sebagai Titik Venue';
   }
 }
 
@@ -2099,6 +2328,7 @@ function setPick(scope, name, value) {
   const opt = Array.from(sel.options).find(o => o.value && o.value !== '__other' && normKey(o.value) === normKey(value));
   if (opt) { sel.value = opt.value; inp.value = opt.value; inp.style.display = 'none'; inp.required = false; }
   else { sel.value = '__other'; inp.style.display = ''; inp.required = sel.required; inp.value = value; }
+  lmSoon();
 }
 const pickVal = (scope, name) => { const i = $(scope + ' input[name="' + name + '"]'); return i ? i.value.trim() : ''; };
 
@@ -2362,6 +2592,7 @@ function openFin(i, result) {
   const needReceiver = del && r.Type === 'Delivery';
   $('#finForm').reset();
   $('#prev_fin').style.display = 'none';
+  finGeo(r);
   $('#finMsg').className = 'msg';
   $('#finTitle').textContent = del ? 'Proof of Delivery' : 'Rejected';
   $('#finReasonWrap').style.display = del ? 'none' : '';
@@ -2476,10 +2707,11 @@ async function submitFin(ev) {
       result: result,
       receiver: $('#finReceiver').value.trim(),
       reason: $('#finReason').value.trim(),
-      photo: photo
+      photo: photo,
+      gps: await geoGet(false)
     });
     closeFin();
-    $('#activeMsg').textContent = 'Order ' + out.id + ' ' + out.result + ' pukul ' + out.time + '.';
+    $('#activeMsg').textContent = 'Order ' + out.id + ' ' + out.result + ' pukul ' + out.time + '.' + (out.geofence ? ' Lokasi: ' + out.geofence + '.' : '');
     $('#activeMsg').className = 'msg ok';
     loadActive(); load();
   } catch (err) {
@@ -2491,10 +2723,10 @@ async function submitFin(ev) {
 }
 
 /* ===== UPDATE OTOMATIS (tanpa refresh) =====
-   Setiap 30 detik, selama aplikasi terbuka di layar, data tab yang sedang dibuka diambil lagi.
+   Setiap 60 detik, selama aplikasi terbuka di layar, data tab yang sedang dibuka diambil lagi.
    Tampilan hanya digambar ulang kalau ada perubahan (input staff lain, edit di spreadsheet,
    POD terkirim, dll). Saat HP dibuka lagi / tab kembali aktif, langsung diperbarui. */
-const LIVE_SEC = 30;
+const LIVE_SEC = 60;
 const LAST = {};
 let POLLING = false, LAST_POLL = 0;
 function changed(k, v) {
