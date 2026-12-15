@@ -165,13 +165,6 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .tile .p{font-weight:700;color:var(--brand);font-size:13px}
 .tile.custom{border-style:dashed;color:var(--muted)}
 .pos-right{position:sticky;top:56px}
-/* Delivery Baru model POS: form panjang tidak ikut melekat, panel venue yang melekat */
-#newForm.pos-right{position:static}
-@media(min-width:861px){#tab-new .pos-left{position:sticky;top:56px}}
-.pos-step{font-size:12px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
-#tab-new .tiles{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));max-height:56vh}
-#tab-new .tile{min-height:52px;padding:10px;justify-content:center}
-.tile .p.muted{color:var(--muted);font-weight:600}
 .cart{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#f9fafb}
 .cart .t{font-weight:700}
 .cart .s{font-size:12px;color:var(--muted);margin-top:2px}
@@ -310,15 +303,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
   <!-- DELIVERY BARU -->
   <div class="tab" id="tab-new">
     <div class="msg" id="formMsg"></div>
-    <div class="pos">
-    <div class="card pos-left">
-      <p class="pos-step" id="lmChipLbl">1. Pilih Vendor</p>
-      <div class="chips" id="lm_vendor"></div>
-      <p class="pos-step" id="lm_tilesLbl" style="margin-top:6px">2. Pilih Tujuan (Dropoff)</p>
-      <div class="pos-bar"><input type="search" id="lm_q" placeholder="Cari venue..." oninput="lmTiles()"></div>
-      <div class="tiles" id="lm_tiles"></div>
-    </div>
-    <form id="newForm" class="card pos-right" onsubmit="submitDelivery(event)">
+    <form id="newForm" class="card" onsubmit="submitDelivery(event)">
       <input type="hidden" name="type" id="f_type" value="Delivery">
       <div class="seg">
         <button type="button" class="type-btn active" data-type="Delivery" onclick="setType('Delivery')">Delivery</button>
@@ -372,7 +357,6 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <p class="muted" style="margin-top:14px">Status otomatis <b id="statusInfo">On Delivery</b> setelah submit. Created by terisi otomatis dari email login Anda.</p>
       <button class="btn" id="submitBtn" style="width:100%;padding:12px">Submit</button>
     </form>
-    </div>
   </div>
 
   <!-- ON DELIVERY -->
@@ -561,7 +545,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z3) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z4) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
@@ -717,7 +701,7 @@ function showTab(t) {
   if (t === 'water') loadWater();
   if (t === 'taxi') loadTaxi();
   if (t === 'report') loadReport();
-  if (t === 'new') { autoTimes(); lmRender(); }
+  if (t === 'new') autoTimes();
   window.scrollTo(0, 0);
 }
 
@@ -2000,7 +1984,6 @@ function venuePick(sel) {
   t.required = other && sel.required;
   t.value = other ? '' : sel.value;
   if (other) t.focus();
-  lmSoon();
 }
 function mountVenues(root) {
   root.querySelectorAll('[data-venue]').forEach(el => {
@@ -2030,7 +2013,6 @@ function applyOptions(o) {
     fill('#dl_pickup', o.pickups || []);
     fill('#dl_location', o.locations || []);
     fill('#dl_exp', o.expeditions || []);
-    lmRender();
     renderActive();
 }
 
@@ -2064,9 +2046,7 @@ function resetForm() {
   $$('#newForm .venue-txt').forEach(t => { t.style.display = 'none'; t.required = false; t.value = ''; });
   ['#ocrMsg', '#expMsg', '#idMsg'].forEach(id => { $(id).textContent = ''; $(id).className = 'ocr'; });
   $$('#fs-delivery [data-auto="1"]').forEach(el => { el.dataset.auto = ''; });
-  $('#lm_q').value = '';
   toggleCod();
-  lmRender();
 }
 
 // Date & Pickup Time / Received di form Delivery Baru TIDAK bisa diisi manual.
@@ -2128,50 +2108,6 @@ async function submitDelivery(ev) {
   }
 }
 
-/* ===== DELIVERY BARU MODEL POS =====
-   Kiri: pilih vendor / ekspedisi (chip) lalu venue tujuan (kotak), seperti Taxi Booking.
-   Pilihan langsung mengisi form di sebelah kanan. */
-const LM = { t: 0 };
-const lmIsExp = () => $('#f_type').value === 'Expedition';
-const lmScope = () => lmIsExp() ? '#fs-exp' : '#fs-delivery';
-function lmSoon() { clearTimeout(LM.t); LM.t = setTimeout(lmRender, 30); }
-function lmRender() { lmChips(); lmTiles(); }
-function lmChips() {
-  const exp = lmIsExp(), list = exp ? EXPEDITION_LIST : VENDORS;
-  const cur = pickVal(lmScope(), exp ? 'expedition' : 'vendor');
-  $('#lmChipLbl').textContent = exp ? '1. Pilih Ekspedisi' : '1. Pilih Vendor';
-  $('#lm_vendor').innerHTML = list.map((v, i) => '<button type="button" class="chip-b' + (cur && normKey(v) === normKey(canonName(cur, list)) ? ' on' : '') + '" onclick="lmVendor(' + i + ')">' + esc(v) + '</button>').join('');
-}
-function lmVendor(i) {
-  const exp = lmIsExp(), name = exp ? 'expedition' : 'vendor';
-  setPick(lmScope(), name, (exp ? EXPEDITION_LIST : VENDORS)[i]);
-  const inp = $(lmScope() + ' input[name="' + name + '"]');
-  if (inp) inp.dataset.auto = '';
-}
-function lmTiles() {
-  const exp = lmIsExp(), field = exp ? 'location' : 'dropoff';
-  const cur = pickVal(lmScope(), field), q = $('#lm_q').value.trim().toLowerCase();
-  $('#lm_tilesLbl').textContent = exp ? '2. Pilih Lokasi Penerima' : '2. Pilih Tujuan (Dropoff)';
-  const html = VENUES.map((v, i) => {
-    if (q && v.toLowerCase().indexOf(q) < 0) return '';
-    return '<button type="button" class="tile' + (cur && normKey(cur) === normKey(v) ? ' on' : '') + '" onclick="lmPick(' + i + ')"><span class="n">' + esc(v) + '</span></button>';
-  }).join('');
-  const other = cur && !VENUES.some(v => normKey(v) === normKey(cur));
-  $('#lm_tiles').innerHTML = html + '<button type="button" class="tile custom' + (other ? ' on' : '') + '" onclick="lmPick(-1)"><span class="n">' + (other ? esc(cur) : 'Lokasi lain') + '</span><span class="p muted">ketik sendiri</span></button>';
-}
-function lmPick(i) {
-  const field = lmIsExp() ? 'location' : 'dropoff';
-  if (i < 0) {
-    const inp = $(lmScope() + ' input[name="' + field + '"]');
-    const sel = inp.closest('label').querySelector('select.venue-sel');
-    sel.value = '__other'; venuePick(sel);
-    if (window.innerWidth < 860) inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
-  }
-  setPick(lmScope(), field, VENUES[i]);
-  if (window.innerWidth < 860) $('#newForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
 /* ===== SCAN RESI & BACA FOTO BOOKING ===== */
 // Library dimuat saat pertama kali dipakai, supaya halaman tetap cepat dibuka
 const LIB = {
@@ -2197,7 +2133,6 @@ function setPick(scope, name, value) {
   const opt = Array.from(sel.options).find(o => o.value && o.value !== '__other' && normKey(o.value) === normKey(value));
   if (opt) { sel.value = opt.value; inp.value = opt.value; inp.style.display = 'none'; inp.required = false; }
   else { sel.value = '__other'; inp.style.display = ''; inp.required = sel.required; inp.value = value; }
-  lmSoon();
 }
 const pickVal = (scope, name) => { const i = $(scope + ' input[name="' + name + '"]'); return i ? i.value.trim() : ''; };
 
