@@ -191,6 +191,40 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .tx-row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .tx-row select{width:auto;padding:6px 8px;font-size:12px}
 .b-pending{background:#fef3c7;color:var(--warn)}.b-done{background:#dcfce7;color:var(--ok)}.b-cancelled{background:#fee2e2;color:var(--bad)}
+/* ===== LOGIN ===== */
+.login-wrap{background:linear-gradient(150deg,#1e5246 0%,#16695c 55%,#0f766e 100%);overflow:auto;padding:24px 16px}
+.login-bg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.login-bg span{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.07)}
+.login-bg span:nth-child(1){width:520px;height:520px;top:-180px;right:-160px}
+.login-bg span:nth-child(2){width:340px;height:340px;bottom:-120px;left:-110px;border-color:rgba(153,246,228,.10)}
+.login-bg span:nth-child(3){width:180px;height:180px;bottom:18%;right:12%;background:rgba(255,255,255,.03);border:0}
+.login-card{position:relative;width:100%;max-width:380px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28);animation:lgIn .45s ease-out}
+@keyframes lgIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.login-top{background:#1e5246;padding:30px 24px 26px;text-align:center;position:relative}
+.login-top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:22px;background:#fff;border-radius:22px 22px 0 0}
+.login-top img{height:34px;width:auto;display:block;margin:0 auto}
+.login-sub{color:#a7e8d4;font-weight:700;letter-spacing:.32em;font-size:13px;margin-top:12px;padding-left:.32em}
+.login-tag{color:rgba(255,255,255,.6);font-size:11.5px;margin-top:6px;padding-bottom:12px}
+.login-form{padding:6px 24px 24px}
+.login-hi{font-size:20px;font-weight:700;color:var(--text)}
+.login-hint{font-size:13px;color:var(--muted);margin:4px 0 18px}
+.lf{gap:6px;margin-bottom:14px}
+.lf>span{font-size:12px;font-weight:600;color:#374151}
+.lf-box{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:#f9fafb;transition:border-color .15s,box-shadow .15s,background .15s}
+.lf-box:focus-within{border-color:#16695c;background:#fff;box-shadow:0 0 0 4px rgba(15,118,110,.12)}
+.lf-box svg{width:18px;height:18px;color:#9ca3af;flex-shrink:0}
+.lf-box:focus-within>svg{color:#16695c}
+.lf-box input{border:0;background:transparent;padding:12px 0;font-size:15px;outline:none;flex:1}
+.lf-eye{border:0;background:none;padding:6px;margin-right:-6px;cursor:pointer;display:flex}
+.lf-eye.on svg{color:#16695c}
+.login-msg{min-height:0;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--bad)}
+.login-msg:empty{display:none}
+.login-msg:not(:empty){background:#fef2f2;border-radius:10px;padding:9px 12px}
+.login-btn{width:100%;border:0;border-radius:12px;padding:14px;font:inherit;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#1e5246,#0f766e);box-shadow:0 8px 18px rgba(15,118,110,.28);transition:transform .1s,box-shadow .15s}
+.login-btn:hover{box-shadow:0 10px 22px rgba(15,118,110,.36)}
+.login-btn:active{transform:scale(.98)}
+.login-btn:disabled{opacity:.7;cursor:wait}
+.login-foot{text-align:center;font-size:12px;color:var(--muted);margin-top:16px}
 /* ===== ANTREAN OFFLINE ===== */
 .outbox{background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:none;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:600}
 .outbox.show{display:flex}
@@ -593,7 +627,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <div class="scroll"><table id="w_list"></table></div>
     </div>
   </div>
-  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z7) · <span id="srvVer">Server: -</span></p>
+  <p class="muted" style="text-align:center;margin:8px 0 24px">Versi 15 Des 2026 (z8) · <span id="srvVer">Server: -</span></p>
 </main>
 
 <datalist id="dl_vendor"></datalist>
@@ -601,14 +635,33 @@ tfoot td{font-weight:700;border-top:2px solid var(--line)}
 <datalist id="dl_location"></datalist>
 <datalist id="dl_exp"></datalist>
 
-<div class="overlay" id="login">
-  <div class="modal" style="max-width:340px">
-    <h3>Masuk</h3>
-    <form id="loginForm" onsubmit="doLogin(event)">
-      <label>Email<input type="email" id="lEmail" required autocomplete="username"></label>
-      <label style="margin-top:10px">PIN<input type="password" id="lPin" required inputmode="numeric" autocomplete="current-password"></label>
-      <p class="muted" id="loginMsg" style="color:var(--bad)"></p>
-      <button class="btn" id="loginBtn" style="width:100%;padding:10px">Masuk</button>
+<div class="overlay login-wrap" id="login">
+  <div class="login-bg"><span></span><span></span><span></span></div>
+  <div class="login-card">
+    <div class="login-top">
+      <img id="loginLogo" alt="Nuanu">
+      <div class="login-sub">LAST MILE</div>
+      <div class="login-tag">Guest Mobility · Delivery · Expedition</div>
+    </div>
+    <form id="loginForm" class="login-form" onsubmit="doLogin(event)">
+      <div class="login-hi">Selamat datang</div>
+      <div class="login-hint">Masuk dengan email kerja dan PIN Anda</div>
+      <label class="lf"><span>Email</span>
+        <div class="lf-box">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <input type="email" id="lEmail" required autocomplete="username" placeholder="nama@nuanu.com">
+        </div>
+      </label>
+      <label class="lf"><span>PIN</span>
+        <div class="lf-box">
+          <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <input type="password" id="lPin" required inputmode="numeric" autocomplete="current-password" placeholder="••••">
+          <button type="button" class="lf-eye" onclick="togglePin()" aria-label="Lihat PIN"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        </div>
+      </label>
+      <p id="loginMsg" class="login-msg"></p>
+      <button class="login-btn" id="loginBtn">Masuk</button>
+      <div class="login-foot">Lupa PIN? Hubungi admin Transport.</div>
     </form>
   </div>
 </div>
@@ -708,7 +761,13 @@ function tokEmail(t) {
   catch (e) { return ''; }
 }
 function clearTok() { store('lm_tok', ''); window._tok = ''; $('#userEmail').textContent = ''; }
+function togglePin() {
+  const p = $('#lPin'), show = p.type === 'password';
+  p.type = show ? 'text' : 'password';
+  $('.lf-eye').classList.toggle('on', show);
+}
 function showLogin(msg) {
+  if (!$('#loginLogo').src) $('#loginLogo').src = $('.brand img').src;
   $('#loginMsg').textContent = msg || '';
   $('#lEmail').value = store('lm_email');
   $('#lPin').value = '';
